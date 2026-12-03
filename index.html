@@ -35,10 +35,10 @@ input[type=checkbox]{width:auto;margin:0 8px 0 0}
 button{font:inherit;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--navy);background:var(--panel);color:var(--ink)}
 button.p{background:var(--navy);color:#fff}button.p:hover:not(:disabled){background:var(--navy2)}
 button.g2{border-color:var(--green)}
-label.knop{display:inline-block;font:inherit;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--navy);background:var(--panel);color:var(--ink)}label.knop:focus-within{outline:2px solid var(--green)}
+a.knop{text-decoration:none;color:var(--ink)}a.knop,label.knop{display:inline-block;font:inherit;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--navy);background:var(--panel);color:var(--ink)}label.knop:focus-within{outline:2px solid var(--green)}
 .logovak{min-height:60px;display:flex;align-items:center;padding:8px;border:1px dashed var(--line);border-radius:8px;margin:8px 0;background:#fff}.logovak img{max-height:80px;max-width:min(240px,100%)}
 button.link{border:0;background:none;color:#16674a;padding:0;text-decoration:underline}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) main button:not(.link):not(.danger),:root:not([data-theme="light"]) #chat button:not(.chatdicht),:root:not([data-theme="light"]) dialog button{border-color:#5a7aa8}:root:not([data-theme="light"]) button.p{background:#1f7a56;border-color:#1f7a56}:root:not([data-theme="light"]) button.p:hover:not(:disabled){background:#185f43}:root:not([data-theme="light"]) label.knop{border-color:#5a7aa8}:root:not([data-theme="light"]) .bericht.ik{background:#2a4a78}:root:not([data-theme="light"]) button.link{color:#8fd3b6}:root:not([data-theme="light"]) button.danger{border-color:#ff8a8a;color:#ff9a9a}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) main button:not(.link):not(.danger),:root:not([data-theme="light"]) #chat button:not(.chatdicht),:root:not([data-theme="light"]) dialog button{border-color:#5a7aa8}:root:not([data-theme="light"]) button.p{background:#1f7a56;border-color:#1f7a56}:root:not([data-theme="light"]) button.p:hover:not(:disabled){background:#185f43}:root:not([data-theme="light"]) label.knop,:root:not([data-theme="light"]) a.knop{border-color:#5a7aa8}:root:not([data-theme="light"]) .bericht.ik{background:#2a4a78}:root:not([data-theme="light"]) button.link{color:#8fd3b6}:root:not([data-theme="light"]) button.danger{border-color:#ff8a8a;color:#ff9a9a}}
 .logovak .klein-tekst{color:#4a5a70}
 button.danger{border-color:#b33a3a;color:#b33a3a}
 button.klein{padding:4px 10px;font-size:.85rem}
@@ -66,6 +66,12 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:.82rem;padding:5px 10px;border-radius:14px}
 #chatform{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}#chatform input{flex:1;min-width:0}
 @media (max-width:600px){#chat{right:8px;left:8px;width:auto;bottom:72px;height:calc(100vh - 140px)}}
+.gids{border:2px solid var(--green)}
+body.publiek #chatknop,body.publiek #chat{display:none}
+.pub-kop{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.pub-kop h1{margin-bottom:4px}
+.besluit{border:2px solid var(--green)}.besluit.af{border-color:#b33a3a}
+.badge.acc{background:var(--okbg);color:var(--okink);border-color:var(--green);font-weight:600}.badge.afw{background:var(--err);color:var(--errink);border-color:#b33a3a}.badge.gez{background:var(--panel)}
+.deel input[readonly]{font-size:.85rem}
 .gids{border:2px solid var(--green)}.gidskop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .voortgang{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 12px}.voortgang span{display:block;height:100%;background:var(--green)}
 .stappen{list-style:none;padding:0;margin:0}.stappen li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
@@ -740,6 +746,7 @@ function berekenOfferte(invoer) {
 const SUPA_URL='https://fvrfejfzyvlnjvquulli.supabase.co';
 const SUPA_KEY='sb_publishable_bZ1inELIEcV0h61_eYKptw_OBLLPksm';
 const HERSTEL=/type=recovery/.test(location.hash);
+const PUBLIEK=(()=>{try{const t=new URLSearchParams(location.search).get('offerte');return t&&/^[0-9a-f-]{36}$/i.test(t)?t:null}catch(e){return null}})();
 const LINKFOUT=/error_code=|error=access_denied/.test(location.hash)?(/otp_expired|expired/i.test(decodeURIComponent(location.hash))?'Deze link is verlopen of al eens gebruikt. Een link uit de e-mail werkt maar één keer en maar een beperkte tijd. Vraag hieronder een nieuwe link aan.':'Deze link werkt niet (meer). Vraag hieronder een nieuwe link aan.'):'';
 if(LINKFOUT)history.replaceState(null,'',location.pathname+location.search);
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
@@ -761,7 +768,7 @@ function nlFout(e){const m=(e&&e.message)||String(e);
  const kaart=[[/Invalid login credentials/i,'E-mailadres of wachtwoord klopt niet.'],[/Email not confirmed/i,'Je e-mailadres is nog niet bevestigd. Open de link in de e-mail die je hebt gekregen.'],
  [/already registered|already been registered/i,'Met dit e-mailadres kun je niet registreren. Probeer in te loggen.'],[/Password should be|weak_password/i,'Dit wachtwoord is te zwak. Kies een langer wachtwoord.'],
  [/rate limit|too many|over_email_send_rate_limit/i,'Te veel pogingen. Wacht even en probeer het later opnieuw.'],
- [/beheerdersaccount kan niet|Kies eerst een abonnement|maximum van \d+ offertes|proefperiode is voorbij|abonnement is beëindigd|jaarcontract tot|niet beschikbaar|al opgezegd|opgezegd en kan niet/i,null],[/controleberekening/i,'De server heeft de totalen nagerekend en kwam op een ander bedrag uit. De offerte is daarom NIET definitief gemaakt en staat nog als concept. Ververs de pagina en probeer het opnieuw.'],[/zonder regels kan niet definitief/i,'Een offerte zonder regels kan niet definitief worden gemaakt.'],[/korting is hoger dan het subtotaal/i,'De korting is hoger dan het subtotaal van de offerte.'],[/quotes_user_id_quote_number|duplicate key/i,'Dit nummer bestaat al. Kies een ander nummer.'],[/foreign key/i,'Dit kan niet worden verwijderd, want er zijn nog offertes aan gekoppeld.'],
+ [/niet \(meer\) beschikbaar|al een beslissing|offerte is verlopen|Vul je naam in|eerst definitief|kun je niet zelf|beheerdersaccount kan niet|Kies eerst een abonnement|maximum van \d+ offertes|proefperiode is voorbij|abonnement is beëindigd|jaarcontract tot|niet beschikbaar|al opgezegd|opgezegd en kan niet/i,null],[/controleberekening/i,'De server heeft de totalen nagerekend en kwam op een ander bedrag uit. De offerte is daarom NIET definitief gemaakt en staat nog als concept. Ververs de pagina en probeer het opnieuw.'],[/zonder regels kan niet definitief/i,'Een offerte zonder regels kan niet definitief worden gemaakt.'],[/korting is hoger dan het subtotaal/i,'De korting is hoger dan het subtotaal van de offerte.'],[/quotes_user_id_quote_number|duplicate key/i,'Dit nummer bestaat al. Kies een ander nummer.'],[/foreign key/i,'Dit kan niet worden verwijderd, want er zijn nog offertes aan gekoppeld.'],
  [/definitieve offerte/i,'Een definitieve offerte kan niet meer worden gewijzigd.'],[/row-level security/i,'Je hebt hier geen toegang toe.'],
  [/Failed to fetch|NetworkError|Load failed/i,'Geen verbinding met de server. Controleer je internet en probeer opnieuw.'],[/JWT|session/i,'Je sessie is verlopen. Log opnieuw in.']];
  for(const [r,t] of kaart) if(r.test(m)) return t??m;return 'Er ging iets mis. Probeer het opnieuw. ('+m.slice(0,140)+')'}
@@ -775,7 +782,7 @@ function render(){
  $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#navbeheer').hidden=!S.admin;$('#navabo').hidden=!!S.admin;
  $$('#nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.to===(S.view==='editor'?'offertes':S.view)));
  $$('#nav button').forEach(b=>{if(b.hasAttribute('aria-current'))b.setAttribute('aria-current','page')});
- const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,abonnement:vAbonnement,bedrijf:vBedrijf}[S.view]||vLaden;v()}
+ const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,abonnement:vAbonnement,bedrijf:vBedrijf,publiek:vPubliek}[S.view]||vLaden;v()}
 const app=h=>{$('#app').innerHTML=h};
 function vLaden(){app('<p>Laden...</p>')}
 
@@ -824,7 +831,7 @@ async function laadAlles(){
  const [c,k,q,p,ro,ab,pl]=await Promise.all([
   sb.from('companies').select('*').eq('user_id',S.user.id).maybeSingle(),
   sb.from('customers').select('*').order('name'),
-  sb.from('quotes').select('id,quote_number,quote_date,project_name,status,total_incl_cents,customer_id,created_at').order('created_at',{ascending:false}),
+  sb.from('quotes').select('id,quote_number,quote_date,project_name,status,total_incl_cents,customer_id,created_at,share_token,view_count,accepted_at,declined_at').order('created_at',{ascending:false}),
   sb.from('price_items').select('*').order('description'),
   sb.from('user_roles').select('role').eq('user_id',S.user.id).maybeSingle(),
   sb.from('subscriptions').select('*').eq('user_id',S.user.id).maybeSingle(),
@@ -858,7 +865,7 @@ function vOverzicht(){
  const ai=aboInfo();
  app(`<h1>Overzicht</h1>${aanDeSlag()}${ai.ok?`<div class="hint ok">${esc(ai.tekst)}${ai.plan&&ai.plan.max_quotes_month!=null?` Offertes deze maand: ${deezeMaandAantal()} van ${esc(ai.plan.max_quotes_month)}.`:''} <button class="link" data-act="nav" data-to="abonnement">Abonnement bekijken</button></div>`:`<div class="hint">${esc(ai.tekst)} <button class="link" data-act="nav" data-to="abonnement">Abonnement kiezen</button></div>`}
  <div class="tegels"><div class="tegel"><b>${S.quotes.length}</b><span>Offertes in totaal</span></div><div class="tegel"><b>${con}</b><span>Concept</span></div>
- <div class="tegel"><b>${def}</b><span>Definitief</span></div><div class="tegel"><b>${dezeMaand}</b><span>Gemaakt deze maand</span></div></div>
+ <div class="tegel"><b>${def}</b><span>Definitief</span></div><div class="tegel"><b>${dezeMaand}</b><span>Gemaakt deze maand</span></div><div class="tegel"><b>${S.quotes.filter(q=>q.accepted_at).length}</b><span>Geaccepteerd door klant</span></div></div>
  <div class="acties"><button class="p" data-act="nieuwe-offerte">Nieuwe offerte</button></div>
  <div class="card"><h2>Laatste offertes</h2>${S.quotes.length?lijst(S.quotes.slice(0,5),false):'<p class="klein-tekst">Je hebt nog geen offertes. Maak je eerste offerte met de knop hierboven.</p>'}</div>`)}
 
@@ -866,7 +873,7 @@ function vOverzicht(){
 function lijst(qs,acties=true){
  return `<div class="tw"><table class="stapel"><thead><tr><th>Nummer</th><th>Klant</th><th>Project</th><th>Datum</th><th>Status</th><th class="r">Totaal incl. btw</th>${acties?'<th></th>':''}</tr></thead><tbody>${qs.map(q=>`<tr>
  <td data-l="Nummer" class="nw"><button class="link" data-act="open" data-id="${esc(q.id)}">${esc(q.quote_number)}</button></td><td data-l="Klant">${esc(klantNaam(q.customer_id))}</td><td data-l="Project">${esc(q.project_name)}</td><td data-l="Datum">${esc(nl(q.quote_date))}</td>
- <td data-l="Status"><span class="badge ${q.status==='definitief'?'def':'con'}">${q.status==='definitief'?'Definitief':'Concept'}</span></td>
+ <td data-l="Status">${q.accepted_at?'<span class="badge acc">Geaccepteerd</span>':q.declined_at?'<span class="badge afw">Afgewezen</span>':q.view_count?'<span class="badge def">Geopend</span>':q.share_token?'<span class="badge gez">Gedeeld</span>':`<span class="badge ${q.status==='definitief'?'def':'con'}">${q.status==='definitief'?'Definitief':'Concept'}</span>`}</td>
  <td class="r" data-l="Totaal incl. btw">${q.total_incl_cents==null?'-':esc(formatEuro(Number(q.total_incl_cents)))}</td>
  ${acties?`<td class="r knoppen"><button class="klein" data-act="pdf-lijst" data-id="${esc(q.id)}">PDF</button> <button class="klein" data-act="kopieer" data-id="${esc(q.id)}">Kopiëren</button> <button class="klein danger" data-act="verwijder-offerte" data-id="${esc(q.id)}">Verwijder</button></td>`:''}</tr>`).join('')}</tbody></table></div>`}
 function vOffertes(){
@@ -899,7 +906,8 @@ async function openOfferte(id){
  const x=q.data;
  S.editor={id:x.id,status:x.status,customer_id:x.customer_id,quote_number:x.quote_number,quote_date:x.quote_date,valid_until:x.valid_until||'',project_name:x.project_name,description:x.description||'',
   payment_terms:x.payment_terms||'',remarks:x.remarks||'',design:x.design,discount_kind:x.discount_kind,discount_value:Number(x.discount_value),
-  regels:l.data.map(r=>({type:r.line_type,omschrijving:r.description,aantal:fmtA(r.quantity_hundredths),prijs:euroTxt(r.unit_price_cents),btw:r.vat_code}))};
+  regels:l.data.map(r=>({type:r.line_type,omschrijving:r.description,aantal:fmtA(r.quantity_hundredths),prijs:euroTxt(r.unit_price_cents),btw:r.vat_code})),
+  deel:{share_token:x.share_token,view_count:x.view_count,viewed_at:x.viewed_at,last_viewed_at:x.last_viewed_at,accepted_at:x.accepted_at,accepted_name:x.accepted_name,declined_at:x.declined_at,declined_reason:x.declined_reason}};
  go('editor')}
 function rijHtml(v){return `<div class="rij"><label>Soort<select class="typ">${Object.entries(TYP).map(([k,t])=>`<option value="${k}"${k===v.type?' selected':''}>${t}</option>`).join('')}</select></label>
  <label>Omschrijving<input class="oms" maxlength="1000" value="${esc(v.omschrijving)}"></label>
@@ -910,7 +918,7 @@ function vEditor(){
  const E=S.editor,ro=E.status==='definitief';
  const kw=E.discount_kind==='percentage'?(E.discount_value/100).toString().replace('.',','):E.discount_kind==='bedrag'?euroTxt(E.discount_value):'';
  app(`<h1>${E.id?(ro?'Offerte '+esc(E.quote_number)+' (definitief)':'Offerte bewerken'):'Nieuwe offerte'}</h1>
- ${ro?'<div class="hint">Deze offerte is definitief en kan niet meer worden gewijzigd. Je kunt hem wel als PDF downloaden of kopiëren als basis voor een nieuwe offerte.</div>':''}${E.kopieVan?`<div class="hint">Dit is een kopie van offerte ${esc(E.kopieVan)}. Hij is nog niet opgeslagen.</div>`:''}
+ ${ro?deelKaart(E):''}${ro?'<div class="hint">Deze offerte is definitief en kan niet meer worden gewijzigd. Je kunt hem wel als PDF downloaden of kopiëren als basis voor een nieuwe offerte.</div>':''}${E.kopieVan?`<div class="hint">Dit is een kopie van offerte ${esc(E.kopieVan)}. Hij is nog niet opgeslagen.</div>`:''}
  <div id="fouten" hidden></div>
  <form id="ed" data-form="offerte" novalidate><fieldset ${ro?'disabled':''}>
  <div class="acties" style="margin-bottom:8px">${ro?'':`<button class="link" data-act="gids-editor">${gidsAan()?'Uitleg verbergen':'Toon stap-voor-stap uitleg'}</button>`}</div>
@@ -1214,6 +1222,8 @@ const KB=[
  {w:['telefoon','mobiel','tablet','app downloaden','iphone','android'],v:'Werkt het op mijn telefoon?',a:'Ja. OfferteSlim werkt in de browser op je telefoon, tablet en computer. Je hoeft niets te installeren.'},
  {w:['rekenen','klopt','berekening','afronding','totaal'],v:'Kloppen de bedragen?',a:'De app rekent met hele centen en vaste rekenregels: btw per tarief over het totaal van de regels, korting eerlijk verdeeld. Bij definitief maken rekent de server alles nog een keer na. Controleer wel altijd je eigen prijzen en aantallen.'},
  {w:['ai','kunstmatige','slim','automatisch invullen','importeren','oude offerte'],v:'Wat doet de AI?',a:'Binnenkort kan de AI je helpen met nette omschrijvingen en met het overnemen van een oude offerte. De AI verzint nooit prijzen, btw of uren: die vul je altijd zelf in of controleer je.'},
+ {w:['delen','link','online akkoord','goedkeuren','accepteren','akkoord','handtekening','ondertekenen','geaccepteerd'],v:'Kan mijn klant online akkoord geven?',a:'Ja. Maak de offerte definitief en klik op Link maken. Stuur die link naar je klant (kopiëren of met je e-mailprogramma). Je klant bekijkt de offerte online en klikt op Accepteren of Afwijzen. In je offertelijst zie je dan Geaccepteerd of Afgewezen.',go:'offertes',k:'Naar mijn offertes'},
+ {w:['geopend','gelezen','bekeken','gezien'],v:'Kan ik zien of mijn klant de offerte heeft geopend?',a:'Ja, als je de offerte via de link hebt gestuurd. In de offerte zie je hoe vaak en wanneer je klant hem heeft geopend. In de lijst staat dan Geopend.'},
  {w:['contact','mens','medewerker','hulp','support','bellen'],v:'Ik wil iemand spreken',a:'Kom je er niet uit met deze hulpassistent? Neem contact op via het e-mailadres dat op de site staat. [Contactgegevens volgen na de KvK-inschrijving.]'}];
 const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9%\s-]/g,' ').replace(/\s+/g,' ').trim();
 function zoekAntwoord(vraag){
@@ -1233,6 +1243,69 @@ async function chatVraag(vraag){
  const r=await vraagAntwoord(vraag);
  if(r.beste){chatBericht(r.beste.a,'bot');const kn=[];if(r.beste.go&&S.user)kn.push([r.beste.k,'chat-ga',r.beste.go]);r.ook.forEach(x=>{if(x!==r.beste)kn.push([x.v,'chat-vraag'])});chatKnoppen(kn)}
  else{chatBericht('Daar heb ik nog geen antwoord op. Probeer het anders te vragen, of kies een van deze onderwerpen.','bot');chatKnoppen((r.ook.length?r.ook.map(x=>x.v):SUGGESTIES).map(v=>[v,'chat-vraag']))}}
+
+/* ---------- openbare offerte (voor de klant van de ondernemer, zonder account) ---------- */
+async function vPubliek(){
+ app('<p>Offerte laden…</p>');
+ const {data:o,error}=await sb.rpc('offerte_bekijken',{p_token:PUBLIEK});
+ if(error||!o){app('<div class="card"><h1>Offerte niet gevonden</h1><p>Deze link werkt niet (meer). Misschien is de link ingetrokken. Neem contact op met de afzender van de offerte.</p></div>');return}
+ S.pub=o;toonPubliek()}
+function toonPubliek(melding){
+ const o=S.pub,b=o.bedrijf||{},k=o.klant||{};
+ const r=berekenOfferte({regels:(o.regels||[]).map(l=>({type:l.soort,omschrijving:l.omschrijving,aantal:fmtA(l.aantal),prijsCenten:Number(l.prijs),btwCode:l.btw})),
+  korting:o.korting_soort==='percentage'?{soort:'percentage',procent:String(o.korting_waarde/100).replace('.',',')}:o.korting_soort==='bedrag'?{soort:'bedrag',centen:Number(o.korting_waarde)}:undefined});
+ const x=r.ok?r.resultaat:null,verlopen=o.geldig_tot&&o.geldig_tot<vandaag(),besl=o.geaccepteerd_op||o.afgewezen_op;
+ document.title='Offerte '+o.nummer+(b.naam?' – '+b.naam:'');
+ app(`<div class="card"><div class="pub-kop"><div><h1>Offerte ${esc(o.nummer)}</h1><b>${esc(b.naam)}</b><br><span class="klein-tekst">${esc([b.adres,b.email,b.telefoon].filter(Boolean).join(' · '))}</span>
+  ${b.kvk||b.btw?`<br><span class="klein-tekst">${esc([b.kvk&&'KvK '+b.kvk,b.btw&&'Btw '+b.btw].filter(Boolean).join(' · '))}</span>`:''}</div>
+  <div class="klein-tekst" style="text-align:right">Datum ${esc(nl(o.datum))}${o.geldig_tot?`<br>Geldig tot ${esc(nl(o.geldig_tot))}`:''}</div></div></div>
+ <div class="card"><h2>Voor</h2><p>${esc([k.bedrijf,k.naam,k.adres].filter(Boolean).join(', '))}</p><h2>Project</h2><p>${esc(o.project)}</p>${o.omschrijving?`<p class="klein-tekst" style="white-space:pre-line">${esc(o.omschrijving)}</p>`:''}</div>
+ <div class="card"><h2>Werkzaamheden en kosten</h2>${x?`<div class="tw"><table class="stapel"><thead><tr><th>Omschrijving</th><th class="r">Aantal</th><th class="r">Prijs</th><th class="r">Btw</th><th class="r">Totaal</th></tr></thead><tbody>
+  ${x.regels.map(l=>`<tr><td data-l="Omschrijving">${esc(l.omschrijving)}<br><span class="klein-tekst">${esc(TYP[l.type])}</span></td><td class="r" data-l="Aantal">${esc(fmtA(l.aantalHonderdsten))}</td><td class="r nw" data-l="Prijs">${esc(formatEuro(l.prijsCenten))}</td><td class="r" data-l="Btw">${esc(BTW_TARIEVEN[l.btwCode].label.replace('Btw ',''))}</td><td class="r nw" data-l="Totaal">${esc(formatEuro(l.totaalExclCenten))}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tot" style="margin-top:12px"><div><span>Subtotaal excl. btw</span><span>${esc(formatEuro(x.subtotaalCenten))}</span></div>
+  ${x.kortingCenten?`<div><span>Korting</span><span>- ${esc(formatEuro(x.kortingCenten))}</span></div>`:''}${x.btwSpecificatie.map(t=>`<div><span>${esc(t.label)} over ${esc(formatEuro(t.grondslagCenten))}</span><span>${esc(formatEuro(t.btwCenten))}</span></div>`).join('')}
+  <div class="eind"><span>Totaal incl. btw</span><span>${esc(formatEuro(Number(o.totaal_incl)))}</span></div></div>
+  ${x.bevatVerlegdeBtw?'<p class="klein-tekst">Btw verlegd naar de opdrachtgever.</p>':''}`:'<p class="klein-tekst">De regels konden niet worden getoond.</p>'}</div>
+ ${o.betalingsvoorwaarden||o.opmerkingen?`<div class="card">${o.betalingsvoorwaarden?`<h2>Betalingsvoorwaarden</h2><p style="white-space:pre-line">${esc(o.betalingsvoorwaarden)}</p>`:''}${o.opmerkingen?`<h2>Opmerkingen</h2><p style="white-space:pre-line">${esc(o.opmerkingen)}</p>`:''}</div>`:''}
+ <div class="card besluit${o.afgewezen_op?' af':''}" id="besluit">${melding?`<div class="meld ok" role="status">${esc(melding)}</div>`:''}
+ ${o.geaccepteerd_op?`<h2>Geaccepteerd</h2><p>Deze offerte is geaccepteerd door <b>${esc(o.geaccepteerd_door)}</b> op ${esc(dagNl(o.geaccepteerd_op))}. ${esc(b.naam||'De afzender')} neemt contact met je op.</p>`
+  :o.afgewezen_op?`<h2>Afgewezen</h2><p>Deze offerte is afgewezen op ${esc(dagNl(o.afgewezen_op))}.</p>`
+  :verlopen?`<h2>Verlopen</h2><p>Deze offerte is verlopen. Neem contact op met ${esc(b.naam||'de afzender')} voor een nieuwe offerte.</p>`
+  :`<h2>Akkoord geven</h2><form data-form="akkoord" novalidate><label>Je naam<input name="naam" maxlength="120" autocomplete="name"></label>
+   <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" name="ok" style="width:auto;margin-top:4px"><span>Ik ga akkoord met offerte ${esc(o.nummer)} van ${esc(b.naam)} voor ${esc(formatEuro(Number(o.totaal_incl)))} inclusief btw.</span></label>
+   <div class="acties"><button class="p" type="submit" data-keuze="ja">Offerte accepteren</button><button type="button" data-act="pub-afwijzen">Afwijzen</button></div>
+   <div id="afwijsvak" hidden><label>Reden (niet verplicht)<textarea name="reden" maxlength="1000"></textarea></label><div class="acties"><button type="button" class="danger" data-act="pub-afwijzen-ok">Offerte afwijzen</button></div></div></form>`}</div>
+ <p class="klein-tekst" style="text-align:center">Gemaakt met OfferteSlim</p>`)}
+async function pubBeslis(akkoord){
+ const f=$('form[data-form=akkoord]');if(!f)return;const naam=f.naam.value.trim();
+ if(naam.length<2)return meld(f,'Vul je naam in.');
+ if(akkoord&&!f.ok.checked)return meld(f,'Vink aan dat je akkoord gaat met de offerte.');
+ bezig(f,true);const {error}=await sb.rpc('offerte_beslissen',{p_token:PUBLIEK,p_akkoord:akkoord,p_naam:naam,p_reden:akkoord?null:f.reden.value});bezig(f,false);
+ if(error)return meld(f,nlFout(error));
+ const nu=new Date().toISOString();if(akkoord){S.pub.geaccepteerd_op=nu;S.pub.geaccepteerd_door=naam}else S.pub.afgewezen_op=nu;
+ toonPubliek(akkoord?'Bedankt! Je akkoord is vastgelegd.':'Je reactie is doorgegeven. Bedankt.');$('#besluit').scrollIntoView({block:'center'})}
+
+/* ---------- delen (ondernemer) ---------- */
+const deelLink=t=>location.origin+location.pathname+'?offerte='+t;
+function deelKaart(E){
+ const d=E.deel||{};if(E.status!=='definitief')return '';
+ const k=S.customers.find(x=>x.id===E.customer_id)||{};
+ const status=d.accepted_at?`<p><span class="badge acc">Geaccepteerd</span> door <b>${esc(d.accepted_name)}</b> op ${esc(datumTijd(d.accepted_at))}.</p>`
+  :d.declined_at?`<p><span class="badge afw">Afgewezen</span> door ${esc(d.accepted_name)} op ${esc(datumTijd(d.declined_at))}.${d.declined_reason?` Reden: “${esc(d.declined_reason)}”`:''}</p>`:'';
+ const bekeken=d.view_count?`<p class="klein-tekst">Geopend door je klant: ${esc(d.view_count)}× (eerst op ${esc(datumTijd(d.viewed_at))}, laatst op ${esc(datumTijd(d.last_viewed_at))}).</p>`:(d.share_token?'<p class="klein-tekst">Je klant heeft de offerte nog niet geopend.</p>':'');
+ return `<div class="card deel"><h2>Versturen en online laten goedkeuren</h2>${status}
+ ${d.share_token?`<p class="klein-tekst">Stuur deze link naar je klant. Die kan de offerte bekijken en met één klik accepteren of afwijzen. Je ziet hier wanneer de offerte is geopend.</p>
+  <label>Link voor je klant<input id="deellink" readonly value="${esc(deelLink(d.share_token))}"></label>
+  <div class="acties"><button class="p" data-act="deel-kopieer">Link kopiëren</button><a class="knop" id="deelmail" href="${esc(mailLink(E,k,d.share_token))}">Versturen met je e-mailprogramma</a><button class="danger" data-act="deel-intrekken">Link intrekken</button></div>${bekeken}`
+ :`<p class="klein-tekst">Maak een persoonlijke link. Je klant bekijkt de offerte daarmee online en kan hem direct accepteren. Jij ziet wanneer hij geopend is.</p><div class="acties"><button class="p" data-act="deel-maak">Link maken</button></div>`}</div>`}
+function mailLink(E,k,t){
+ const b=S.company||{},on=`Offerte ${E.quote_number} – ${E.project_name}`;
+ const tekst=`Beste ${k.name||''},\n\nHierbij ontvangt u onze offerte ${E.quote_number} voor ${E.project_name}. U kunt de offerte bekijken en direct online accepteren via deze link:\n${deelLink(t)}\n\nHeeft u vragen? Dan hoor ik het graag.\n\nMet vriendelijke groet,\n${b.name||''}`;
+ return 'mailto:'+encodeURIComponent(k.email||'')+'?subject='+encodeURIComponent(on)+'&body='+encodeURIComponent(tekst)}
+async function deelMaak(){const {data,error}=await sb.rpc('offerte_delen',{p_quote:S.editor.id});if(error)return toast(nlFout(error),'fout');await laadAlles();await openOfferte(S.editor.id);toast('Link gemaakt. Kopieer hem of verstuur hem met je e-mailprogramma.')}
+async function deelIntrek(){if(!await bevestig('Je klant kan de offerte dan niet meer openen via de link die je hebt gestuurd. Je kunt later een nieuwe link maken.',{kop:'Link intrekken?',ja:'Ja, intrekken'}))return;
+ const {error}=await sb.rpc('offerte_link_intrekken',{p_quote:S.editor.id});if(error)return toast(nlFout(error),'fout');await laadAlles();await openOfferte(S.editor.id);toast('Link ingetrokken.')}
+async function deelKopieer(){const i=$('#deellink');try{await navigator.clipboard.writeText(i.value);toast('Link gekopieerd.')}catch(e){i.select();toast('Selecteer de link en kopieer hem met Ctrl + C.')}}
 
 /* ---------- abonnement ---------- */
 function vAbonnement(){
@@ -1381,7 +1454,7 @@ async function exporteer(){
 document.addEventListener('submit',e=>{
  if(e.target.id==='chatform'){e.preventDefault();const i=$('#chatvraag');chatVraag(i.value);i.value='';return}
  const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
- ({login:doLogin,registreer:doRegistreer,vergeten:doVergeten,nieuwww:doNieuwWw,klant:doKlant,prijs:doPrijs,marges:doMarges,plan:doPlan,bedrijf:doBedrijf,offerte:()=>{}})[f.dataset.form](f)});
+ ({akkoord:()=>pubBeslis(true),login:doLogin,registreer:doRegistreer,vergeten:doVergeten,nieuwww:doNieuwWw,klant:doKlant,prijs:doPrijs,marges:doMarges,plan:doPlan,bedrijf:doBedrijf,offerte:()=>{}})[f.dataset.form](f)});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
  if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte','kopieer'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
@@ -1409,6 +1482,11 @@ document.addEventListener('click',async e=>{
  if(a==='abo-kies')return kiesAbonnement(id);
  if(a==='abo-opzeggen')return zegOp();
  if(a==='account-weg')return verwijderAccount();
+ if(a==='deel-maak')return deelMaak();
+ if(a==='deel-intrekken')return deelIntrek();
+ if(a==='deel-kopieer')return deelKopieer();
+ if(a==='pub-afwijzen'){$('#afwijsvak').hidden=false;return}
+ if(a==='pub-afwijzen-ok')return pubBeslis(false);
  if(a==='chat-open')return $('#chat').hidden?chatOpen():chatDicht();
  if(a==='chat-dicht')return chatDicht();
  if(a==='chat-vraag')return chatVraag(b.textContent);
@@ -1429,12 +1507,14 @@ document.addEventListener('change',e=>{if(e.target.name==='bw'&&S.view==='abonne
 
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
+ if(PUBLIEK)return;
  if((ev==='PASSWORD_RECOVERY'||(HERSTEL&&!S.recoveryKlaar))&&session){S.user=session.user;S.recovery=true;go('herstel');return}
  if(session&&session.user){S.linkFout='';
   const zelfde=S.user&&S.user.id===session.user.id;S.user=session.user;if(zelfde||S.recovery)return;
   await laadAlles();if(S.recovery)return;go(S.company?'overzicht':'bedrijf')}
  else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.admin=false;S.abo=null;S.plannenKlant=[];S.aboBilling=null;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
 },0)});
+if(PUBLIEK){S.view='publiek';document.body.classList.add('publiek')}
 render();
 </script>
 </body>
