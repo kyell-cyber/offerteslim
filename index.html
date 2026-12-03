@@ -870,14 +870,14 @@ async function bewaarConcept(){
  const i=await sb.from('quote_lines').insert(r.resultaat.regels.map((x,n)=>({quote_id:id,user_id:S.user.id,position:n+1,line_type:x.type,description:x.omschrijving,quantity_hundredths:x.aantalHonderdsten,unit_price_cents:x.prijsCenten,vat_code:x.btwCode})));
  if(i.error)throw i.error;
  return {id,r}}
-async function actieBewaar(knop){knop.disabled=true;try{const b=await bewaarConcept();if(b){await laadAlles();toast('Offerte opgeslagen als concept.')}}catch(e){toast(nlFout(e),'fout')}finally{knop.disabled=false}}
+async function actieBewaar(knop){knop.disabled=true;try{const b=await bewaarConcept();if(b){S.vuil=false;await laadAlles();toast('Offerte opgeslagen als concept.')}}catch(e){toast(nlFout(e),'fout')}finally{knop.disabled=false}}
 async function actieDefinitief(knop){
  knop.disabled=true;
- try{const b=await bewaarConcept();if(!b)return;
+ try{const b=await bewaarConcept();if(!b)return;S.vuil=false;
   if(!await bevestig('Na definitief maken kun je deze offerte niet meer wijzigen. Doorgaan?'))return;
   const t=b.r.resultaat;
   const {error}=await sb.from('quotes').update({status:'definitief',total_excl_cents:t.totaalExclCenten,total_vat_cents:t.totaalBtwCenten,total_incl_cents:t.totaalInclCenten,finalized_at:new Date().toISOString()}).eq('id',b.id);
-  if(error)throw error;await laadAlles();toast('Offerte is definitief.');await openOfferte(b.id)}
+  if(error)throw error;S.vuil=false;await laadAlles();toast('Offerte is definitief.');await openOfferte(b.id)}
  catch(e){toast(nlFout(e),'fout')}finally{knop.disabled=false}}
 async function verwijderOfferte(id){
  const q=S.quotes.find(x=>x.id===id);if(!q)return;
@@ -988,6 +988,8 @@ document.addEventListener('submit',e=>{
  ({login:doLogin,registreer:doRegistreer,vergeten:doVergeten,nieuwww:doNieuwWw,klant:doKlant,bedrijf:doBedrijf,offerte:()=>{}})[f.dataset.form](f)});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen. Weggaan zonder op te slaan?'))return}
+ if(['nav','uitloggen','open','nieuwe-offerte'].includes(a))S.vuil=false;
  if(a==='tab'){S.authTab=b.dataset.to;return render()}
  if(a==='nav'){S.klantEdit=null;return go(b.dataset.to)}
  if(a==='uitloggen'){await sb.auth.signOut();return}
@@ -995,8 +997,8 @@ document.addEventListener('click',async e=>{
  if(a==='open')return openOfferte(id);
  if(a==='verwijder-offerte')return verwijderOfferte(id);
  if(a==='pdf-lijst')return pdfLijst(id);
- if(a==='add-rij'){$('#regels').insertAdjacentHTML('beforeend',rijHtml({type:'materiaal',omschrijving:'',aantal:'',prijs:'',btw:''}));return toonTotalen()}
- if(a==='del-rij'){b.closest('.rij').remove();return toonTotalen()}
+ if(a==='add-rij'){S.vuil=true;$('#regels').insertAdjacentHTML('beforeend',rijHtml({type:'materiaal',omschrijving:'',aantal:'',prijs:'',btw:''}));return toonTotalen()}
+ if(a==='del-rij'){S.vuil=true;b.closest('.rij').remove();return toonTotalen()}
  if(a==='bewaar')return actieBewaar(b);
  if(a==='definitief')return actieDefinitief(b);
  if(a==='pdf-editor')return pdfEditor();
@@ -1005,8 +1007,10 @@ document.addEventListener('click',async e=>{
  if(a==='klant-bewerk'){S.klantEdit=id;return render()}
  if(a==='klant-verwijder')return verwijderKlant(id);
  if(a==='export')return exporteer()});
-document.addEventListener('input',e=>{if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
-document.addEventListener('change',e=>{if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+const markeer=e=>{if(e.target.closest('#ed')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
+window.addEventListener('beforeunload',e=>{if(S.vuil&&$('#ed')){e.preventDefault();e.returnValue=''}});
+document.addEventListener('input',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+document.addEventListener('change',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
