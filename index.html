@@ -5,6 +5,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OfferteSlim AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="description" content="Maak snel professionele offertes. Testomgeving.">
 <style>
 :root{--bg:#eef2f7;--panel:#fff;--ink:#14233b;--muted:#5b6b82;--line:#d5dde9;--navy:#0f2747;--navy2:#173a68;--green:#2e9e72;--warn:#fff4e5;--warnink:#7a4a00;--err:#fdecec;--errink:#8a1f1f;--okbg:#e6f6ee;--okink:#17603f;color-scheme:light}
@@ -110,24 +112,91 @@ dialog .acties{justify-content:flex-end;margin-bottom:0}
  table.stapel td.knoppen{justify-content:flex-end;padding-top:8px}table.stapel td.knoppen::before{content:none}
  header nav button{padding:5px 9px}}
 @media (prefers-reduced-motion:no-preference){.toast{animation:in .2s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
+
+/* ===== Ontwerp 2: zijmenu, meer wit, offerte-achtergrond ===== */
+:root{--bg:#f6f8fb;--line:#e3e8ef;--hover:#f1f4f8;--actief:#eaf0f8;--schaduw:0 1px 2px rgba(15,39,71,.05),0 4px 14px rgba(15,39,71,.04)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1626;--panel:#111f34;--line:#22385a;--hover:#172b47;--actief:#1b3354}}
+body{font-family:Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg) url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22320%22%20height%3D%22320%22%20viewBox%3D%220%200%20320%20320%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22rgba%2815%2C39%2C71%2C0.07%29%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%0A%3Cg%20transform%3D%22rotate%28-8%2080%2090%29%22%3E%3Cpath%20d%3D%22M48%2040h52l16%2016v84H48z%22/%3E%3Cpath%20d%3D%22M100%2040v16h16%22/%3E%3Cpath%20d%3D%22M60%2072h40M60%2086h44M60%20100h30M60%20118h20M92%20118h14%22/%3E%3C/g%3E%0A%3Cg%20transform%3D%22rotate%287%20240%20230%29%22%3E%3Cpath%20d%3D%22M205%20180h52l16%2016v84h-68z%22/%3E%3Cpath%20d%3D%22M257%20180v16h16%22/%3E%3Cpath%20d%3D%22M217%20212h40M217%20226h44M217%20240h30M217%20258h48%22/%3E%3C/g%3E%0A%3Cpath%20d%3D%22M232%2066a14%2014%200%201%200%200%2018M214%2072h14M214%2079h14%22/%3E%0A%3Cpath%20d%3D%22M60%20230v12M54%20236h12M96%20236h10M150%20150l8%208M158%20150l-8%208M270%20120h10M270%20126h10%22/%3E%3C/g%3E%3C/svg%3E") repeat;background-attachment:fixed}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22320%22%20height%3D%22320%22%20viewBox%3D%220%200%20320%20320%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22rgba%28160%2C190%2C230%2C0.07%29%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%0A%3Cg%20transform%3D%22rotate%28-8%2080%2090%29%22%3E%3Cpath%20d%3D%22M48%2040h52l16%2016v84H48z%22/%3E%3Cpath%20d%3D%22M100%2040v16h16%22/%3E%3Cpath%20d%3D%22M60%2072h40M60%2086h44M60%20100h30M60%20118h20M92%20118h14%22/%3E%3C/g%3E%0A%3Cg%20transform%3D%22rotate%287%20240%20230%29%22%3E%3Cpath%20d%3D%22M205%20180h52l16%2016v84h-68z%22/%3E%3Cpath%20d%3D%22M257%20180v16h16%22/%3E%3Cpath%20d%3D%22M217%20212h40M217%20226h44M217%20240h30M217%20258h48%22/%3E%3C/g%3E%0A%3Cpath%20d%3D%22M232%2066a14%2014%200%201%200%200%2018M214%2072h14M214%2079h14%22/%3E%0A%3Cpath%20d%3D%22M60%20230v12M54%20236h12M96%20236h10M150%20150l8%208M158%20150l-8%208M270%20120h10M270%20126h10%22/%3E%3C/g%3E%3C/svg%3E")}}
+#shell{min-height:100vh}
+body.ingelogd #shell{display:grid;grid-template-columns:252px minmax(0,1fr)}
+.kolom{min-width:0}
+#top{display:flex;align-items:center;gap:12px;background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);padding:12px 20px;padding-top:calc(12px + env(safe-area-inset-top,0px))}
+body.ingelogd #top{display:none}
+#menuknop{border:1px solid var(--line);background:var(--panel);padding:7px;border-radius:8px;line-height:0}#menuknop svg{width:22px;height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.merk{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.12rem;color:var(--navy);letter-spacing:-.01em}.logo{width:30px;height:30px;flex:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .merk{color:#e8eef7}}
+#zij{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:16px}
+#zij .merk{padding:2px 8px 6px}
+.zijnieuw{width:100%;padding:11px 14px;font-weight:600;border-radius:10px}.zijnieuw span{font-size:1.15rem;margin-right:4px}
+#nav{display:flex;flex-direction:column;gap:2px}
+#nav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:500}
+#nav button:hover{background:var(--hover)}
+#nav button[aria-current="page"]{background:var(--actief);color:var(--navy);font-weight:600;box-shadow:inset 3px 0 0 var(--green)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #nav button[aria-current="page"]{color:#fff}}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.85}
+.navkop{font-size:.78rem;color:var(--muted);padding:14px 12px 4px;font-weight:600}
+.zijvoet{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.zijvoet button{width:100%}
+main{max-width:1080px;padding:32px 36px 90px}
+h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;margin:0 0 18px}
+h2{font-size:1.08rem;font-weight:600}
+.card,.tegel{border-color:var(--line);border-radius:12px;box-shadow:var(--schaduw)}.card{padding:20px;margin-bottom:16px}
+.tegel{padding:16px 18px}.tegel b{font-size:1.8rem;letter-spacing:-.02em}
+button,a.knop,label.knop{border-radius:8px}button.p{font-weight:600}
+input,select,textarea{border-radius:8px;padding:9px 11px}
+th{font-weight:600;border-bottom-width:1px}
+.hint{border-radius:10px}
+/* inloggen */
+.authwrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center;max-width:1100px;margin:0 auto;min-height:calc(100vh - 160px)}
+.authwrap .auth{margin:0;max-width:440px;width:100%;justify-self:center}
+.authvis{background:linear-gradient(160deg,#eaf1fa,#f7f9fc);border:1px solid var(--line);border-radius:20px;padding:36px}
+.authvis h2{font-size:1.6rem;letter-spacing:-.02em;color:var(--navy);margin-bottom:10px}
+.authvis ul{list-style:none;padding:0;margin:0 0 10px;color:#33445e}.authvis li{padding:4px 0 4px 28px;position:relative}
+.authvis li::before{content:"";position:absolute;left:0;top:8px;width:16px;height:16px;border-radius:50%;background:#2e9e72 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-5' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.papier{width:100%;max-width:380px;display:block;margin:10px auto 0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .authvis{background:linear-gradient(160deg,#13284a,#0f1d33)}:root:not([data-theme="light"]) .authvis ul{color:#c9d6ea}:root:not([data-theme="light"]) .authvis h2{color:#8fd3b6}}
+@media (max-width:860px){.authwrap{grid-template-columns:1fr;gap:20px;min-height:0}.authvis{padding:22px}.authvis h2{font-size:1.25rem}.papier{max-width:240px}}
+@media (max-width:560px){.papier{display:none}}
+/* telefoon en tablet: uitklapmenu */
+@media (max-width:899px){
+ body.ingelogd #shell{display:block}
+ body.ingelogd #top{display:flex;position:sticky;top:0;z-index:40}
+ #zij{position:fixed;left:0;top:0;bottom:0;height:auto;width:min(290px,86vw);z-index:55;transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility .22s;box-shadow:0 10px 40px rgba(0,0,0,.25);padding-top:calc(20px + env(safe-area-inset-top,0px))}
+ body.menu-open #zij{transform:none;visibility:visible}
+ #menudek{position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:50}
+ main{padding:20px 16px 90px}
+ h1{font-size:1.4rem}
+}
+@media (prefers-reduced-motion:reduce){#zij{transition:none}}
+body.menu-open #chatknop{display:none}
+@media (max-width:860px){.authwrap .auth{order:-1}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #zij button:not(.p):not([data-act=nav]),:root:not([data-theme="light"]) #menuknop{border-color:#5a7aa8}:root:not([data-theme="light"]) .logo rect{fill:#3d6aa8}:root:not([data-theme="light"]) #menuknop svg{stroke:#e8eef7}}
 </style>
 </head>
 <body>
-<header>
- <b>OfferteSlim AI</b>
+<div id="shell">
+<aside id="zij" aria-label="Menu" hidden>
+ <div class="merk"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="20" height="26" rx="3" fill="#0f2747"/><path d="M10 10h10M10 14h10M10 18h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="6" fill="#2e9e72"/><path d="M21.3 24l1.8 1.8 3.4-3.6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>OfferteSlim</span></div>
+ <button class="p zijnieuw" data-act="nieuwe-offerte-zij"><span aria-hidden="true">+</span> Nieuwe offerte</button>
  <nav id="nav" aria-label="Hoofdmenu" hidden>
-  <button data-act="nav" data-to="overzicht">Overzicht</button>
-  <button data-act="nav" data-to="offertes">Offertes</button>
-  <button data-act="nav" data-to="klanten">Klanten</button>
-  <button data-act="nav" data-to="prijslijst">Prijslijst</button>
-  <button data-act="nav" data-to="bedrijf">Mijn bedrijf</button>
-  <button data-act="nav" data-to="abonnement" id="navabo">Abonnement</button>
-  <button data-act="nav" data-to="beheer" id="navbeheer" hidden>Beheer</button>
+  <button data-act="nav" data-to="overzicht"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Overzicht</span></button>
+  <button data-act="nav" data-to="offertes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7M9 8h3"/></svg><span>Offertes</span></button>
+  <button data-act="nav" data-to="klanten"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.6 2.8-5.5 5.5-5.5s4.9 1.9 5.5 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6-.3 4.4 1.4 5 4.8"/></svg><span>Klanten</span></button>
+  <button data-act="nav" data-to="prijslijst"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/></svg><span>Prijslijst</span></button>
+  <div class="navkop">Instellingen</div>
+  <button data-act="nav" data-to="bedrijf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V6l8-3v18"/><path d="M12 9h8v12"/><path d="M7 9h2M7 13h2M7 17h2M15 13h2M15 17h2"/></svg><span>Mijn bedrijf</span></button>
+  <button data-act="nav" data-to="abonnement" id="navabo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Abonnement</span></button>
+  <button data-act="nav" data-to="beheer" id="navbeheer" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.3 8-8 9-4.7-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Beheer</span></button>
  </nav>
- <span class="sp"></span>
- <button id="uit" data-act="uitloggen" hidden>Uitloggen</button>
-</header>
-<main id="app" tabindex="-1"><p>Laden...</p></main>
+ <div class="zijvoet"><span id="wie"></span><button id="uit" data-act="uitloggen" hidden>Uitloggen</button></div>
+</aside>
+<div id="menudek" data-act="menu" hidden></div>
+<div class="kolom">
+ <header id="top"><button id="menuknop" data-act="menu" aria-label="Menu openen" aria-expanded="false" aria-controls="zij" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="merk"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="20" height="26" rx="3" fill="#0f2747"/><path d="M10 10h10M10 14h10M10 18h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="6" fill="#2e9e72"/><path d="M21.3 24l1.8 1.8 3.4-3.6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>OfferteSlim</span></div></header>
+ <main id="app" tabindex="-1"><p>Laden...</p></main>
+</div>
+</div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <button id="chatknop" type="button" data-act="chat-open" aria-haspopup="dialog" aria-controls="chat">Vragen?</button>
 <section id="chat" role="dialog" aria-modal="false" aria-labelledby="chatkop" hidden>
@@ -776,10 +845,11 @@ const meld=(f,txt,soort='fout')=>{let m=$('.meld',f);if(!m){m=document.createEle
 const bezig=(f,aan)=>$$('button',f).forEach(b=>{if(b.type!=='button'||b.dataset.act)b.disabled=aan});
 
 /* ---------- navigatie ---------- */
+function menuDicht(){document.body.classList.remove('menu-open');const k=$('#menuknop');if(k)k.setAttribute('aria-expanded','false');$('#menudek').hidden=true}
 function go(view,param){S.view=view;if(param!==undefined)S.param=param;render();window.scrollTo(0,0)}
 function render(){
  const ingelogd=!!S.user&&!S.recovery;
- $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#navbeheer').hidden=!S.admin;$('#navabo').hidden=!!S.admin;
+ $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#zij').hidden=!ingelogd;$('#menuknop').hidden=!ingelogd;document.body.classList.toggle('ingelogd',ingelogd);$('#wie').textContent=S.user&&S.user.email||'';menuDicht();$('#navbeheer').hidden=!S.admin;$('#navabo').hidden=!!S.admin;
  $$('#nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.to===(S.view==='editor'?'offertes':S.view)));
  $$('#nav button').forEach(b=>{if(b.hasAttribute('aria-current'))b.setAttribute('aria-current','page')});
  const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,abonnement:vAbonnement,bedrijf:vBedrijf,publiek:vPubliek}[S.view]||vLaden;v()}
@@ -789,7 +859,7 @@ function vLaden(){app('<p>Laden...</p>')}
 /* ---------- inloggen ---------- */
 function vAuth(){
  if(S.linkFout&&S.authTab==='in')S.authTab='vergeten';const t=S.authTab;
- app(`<div class="auth card"><h1>${t==='in'?'Inloggen':t==='nieuw'?'Account maken':'Wachtwoord vergeten'}</h1>
+ app(`<div class="authwrap">${authVisual()}<div class="auth card"><h1>${t==='in'?'Welkom terug':t==='nieuw'?'Account maken':'Wachtwoord vergeten'}</h1>
  <p class="klein-tekst" style="margin-top:-4px">Maak in een paar minuten een nette offerte met kloppende btw en een PDF in je eigen stijl. Probeer 14 dagen gratis.</p>
  ${S.linkFout?`<div class="meld fout" role="alert">${esc(S.linkFout)}</div>`:''}<div class="hint">Dit is een testomgeving. Gebruik alleen fictieve gegevens.</div>
  <div class="tabs"><button type="button" data-act="tab" data-to="in" aria-pressed="${t==='in'}">Inloggen</button><button type="button" data-act="tab" data-to="nieuw" aria-pressed="${t==='nieuw'}">Account maken</button></div>
@@ -800,7 +870,18 @@ function vAuth(){
   <div class="acties"><button class="p" type="submit">${t==='in'?'Inloggen':t==='nieuw'?'Account maken':'Stuur herstelmail'}</button>
   ${t==='in'?'<button type="button" class="link" data-act="tab" data-to="vergeten">Wachtwoord vergeten?</button>':''}
   ${t==='vergeten'?'<button type="button" class="link" data-act="tab" data-to="in">Terug naar inloggen</button>':''}</div>
- </form></div>`)}
+ </form></div></div>`)}
+function authVisual(){return `<section class="authvis" aria-hidden="true"><div class="authvis-in">
+ <h2>Offertes maken zonder gedoe</h2><ul><li>Kloppende btw en totalen, altijd</li><li>PDF in je eigen huisstijl</li><li>Klant accepteert online</li></ul>
+ <svg viewBox="0 0 360 300" class="papier"><g transform="rotate(-4 180 150)"><rect x="60" y="20" width="230" height="260" rx="10" fill="#fff" stroke="#d5dde9"/>
+ <rect x="80" y="42" width="34" height="34" rx="6" fill="#0f2747"/><rect x="124" y="46" width="90" height="10" rx="5" fill="#0f2747"/><rect x="124" y="64" width="60" height="7" rx="3.5" fill="#c9d3e2"/>
+ <rect x="200" y="44" width="70" height="12" rx="6" fill="#e7eef8"/><path d="M80 96h190" stroke="#2e9e72" stroke-width="2"/>
+ <g fill="#c9d3e2"><rect x="80" y="112" width="110" height="7" rx="3.5"/><rect x="80" y="132" width="90" height="7" rx="3.5"/><rect x="80" y="152" width="120" height="7" rx="3.5"/><rect x="80" y="172" width="70" height="7" rx="3.5"/></g>
+ <g fill="#8a9bb4"><rect x="226" y="112" width="44" height="7" rx="3.5"/><rect x="232" y="132" width="38" height="7" rx="3.5"/><rect x="222" y="152" width="48" height="7" rx="3.5"/><rect x="236" y="172" width="34" height="7" rx="3.5"/></g>
+ <path d="M170 198h100" stroke="#d5dde9"/><text x="170" y="222" font-size="12" fill="#5b6b82" font-family="Inter,Segoe UI,Arial">Totaal incl. btw</text><text x="270" y="244" text-anchor="end" font-size="20" font-weight="700" fill="#0f2747" font-family="Inter,Segoe UI,Arial">€ 1.180,96</text></g>
+ <g transform="translate(300 60)"><circle r="30" fill="#2e9e72"/><path d="M-12 0l8 8 16-17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+ <g transform="translate(28 196) rotate(8)"><rect width="66" height="88" rx="8" fill="#0f2747"/><rect x="9" y="9" width="48" height="18" rx="3" fill="#2e9e72"/><g fill="#3d5f8c"><rect x="9" y="34" width="12" height="10" rx="2"/><rect x="27" y="34" width="12" height="10" rx="2"/><rect x="45" y="34" width="12" height="10" rx="2"/><rect x="9" y="50" width="12" height="10" rx="2"/><rect x="27" y="50" width="12" height="10" rx="2"/><rect x="45" y="50" width="12" height="10" rx="2"/><rect x="9" y="66" width="12" height="10" rx="2"/><rect x="27" y="66" width="12" height="10" rx="2"/><rect x="45" y="66" width="12" height="10" rx="2"/></g></g></svg>
+</div></section>`}
 function vHerstel(){
  app(`<div class="auth card"><h1>Nieuw wachtwoord</h1><form data-form="nieuwww" novalidate>
  <label>Nieuw wachtwoord (minimaal 10 tekens)<input name="password" type="password" autocomplete="new-password" required></label>
@@ -1482,6 +1563,8 @@ document.addEventListener('click',async e=>{
  if(a==='abo-kies')return kiesAbonnement(id);
  if(a==='abo-opzeggen')return zegOp();
  if(a==='account-weg')return verwijderAccount();
+ if(a==='menu'){const open=!document.body.classList.contains('menu-open');document.body.classList.toggle('menu-open',open);$('#menuknop').setAttribute('aria-expanded',String(open));$('#menudek').hidden=!open;return}
+ if(a==='nieuwe-offerte-zij'){if(S.vuil&&$('#ed')){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return;S.vuil=false}return nieuweOfferte()}
  if(a==='deel-maak')return deelMaak();
  if(a==='deel-intrekken')return deelIntrek();
  if(a==='deel-kopieer')return deelKopieer();
@@ -1501,7 +1584,7 @@ document.addEventListener('click',async e=>{
  if(a==='prijs-verwijder')return verwijderPrijs(id)});
 const markeer=e=>{if(e.target.closest('#ed')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
 window.addEventListener('beforeunload',e=>{if(S.vuil&&$('#ed')){e.preventDefault();e.returnValue=''}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#chat').hidden&&!$('dialog[open]'))chatDicht()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('dialog[open]'))return;if(document.body.classList.contains('menu-open')){menuDicht();$('#menuknop').focus();return}if(!$('#chat').hidden)chatDicht()});
 document.addEventListener('input',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 document.addEventListener('change',e=>{if(e.target.name==='bw'&&S.view==='abonnement'){S.aboBilling=e.target.value;return render()}if(e.target.id==='logobestand')return uploadLogo(e.target);if(e.target.id==='bpbestand')return uploadBriefpapier(e.target);if(e.target.id==='uitprijslijst')return voegPrijsToe(e.target);markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 
