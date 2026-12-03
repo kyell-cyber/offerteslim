@@ -87,6 +87,7 @@ dialog .acties{justify-content:flex-end;margin-bottom:0}
   <button data-act="nav" data-to="klanten">Klanten</button>
   <button data-act="nav" data-to="prijslijst">Prijslijst</button>
   <button data-act="nav" data-to="bedrijf">Mijn bedrijf</button>
+  <button data-act="nav" data-to="beheer" id="navbeheer" hidden>Beheer</button>
  </nav>
  <span class="sp"></span>
  <button id="uit" data-act="uitloggen" hidden>Uitloggen</button>
@@ -736,10 +737,10 @@ const bezig=(f,aan)=>$$('button',f).forEach(b=>{if(b.type!=='button'||b.dataset.
 function go(view,param){S.view=view;if(param!==undefined)S.param=param;render();window.scrollTo(0,0)}
 function render(){
  const ingelogd=!!S.user&&!S.recovery;
- $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;
+ $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#navbeheer').hidden=!S.admin;
  $$('#nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.to===(S.view==='editor'?'offertes':S.view)));
  $$('#nav button').forEach(b=>{if(b.hasAttribute('aria-current'))b.setAttribute('aria-current','page')});
- const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,bedrijf:vBedrijf}[S.view]||vLaden;v()}
+ const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,bedrijf:vBedrijf}[S.view]||vLaden;v()}
 const app=h=>{$('#app').innerHTML=h};
 function vLaden(){app('<p>Laden...</p>')}
 
@@ -783,13 +784,14 @@ async function doNieuwWw(f){const pw=f.password.value;if(pw.length<10)return mel
 
 /* ---------- gegevens laden ---------- */
 async function laadAlles(){
- const [c,k,q,p]=await Promise.all([
+ const [c,k,q,p,ro]=await Promise.all([
   sb.from('companies').select('*').eq('user_id',S.user.id).maybeSingle(),
   sb.from('customers').select('*').order('name'),
   sb.from('quotes').select('id,quote_number,quote_date,project_name,status,total_incl_cents,customer_id,created_at').order('created_at',{ascending:false}),
-  sb.from('price_items').select('*').order('description')]);
+  sb.from('price_items').select('*').order('description'),
+  sb.from('user_roles').select('role').eq('user_id',S.user.id).maybeSingle()]);
  const f=c.error||k.error||q.error||p.error;if(f)toast(nlFout(f),'fout');
- S.company=c.data||null;S.customers=k.data||[];S.quotes=q.data||[];S.prijzen=p.data||[]}
+ S.company=c.data||null;S.customers=k.data||[];S.quotes=q.data||[];S.prijzen=p.data||[];S.admin=!!(ro&&ro.data&&ro.data.role==='admin')}
 const ontwerpOpties=hui=>{const o=['klassiek','modern','strak'];if((S.company&&S.company.letterhead_path)||hui==='briefpapier')o.push('briefpapier');return o.map(k=>`<option value="${k}"${k===hui?' selected':''}>${k==='briefpapier'?'Eigen briefpapier':k[0].toUpperCase()+k.slice(1)}</option>`).join('')};
 const klantNaam=id=>{const k=S.customers.find(x=>x.id===id);return k?(k.company?k.company+' ('+k.name+')':k.name):'(onbekend)'};
 
@@ -1091,6 +1093,37 @@ async function verwijderPrijs(id){
  const {error}=await sb.from('price_items').delete().eq('id',id);if(error)return toast(nlFout(error),'fout');
  await laadAlles();toast('Prijsregel verwijderd.');render()}
 
+/* ---------- beheer ---------- */
+const datumTijd=t=>t?new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'-';
+async function vBeheer(){
+ if(!S.admin){app('<h1>Beheer</h1><p class="klein-tekst">Deze pagina is alleen voor beheerders.</p>');return}
+ app('<h1>Beheer</h1><p class="klein-tekst">Laden…</p>');
+ const [st,gb,pl]=await Promise.all([sb.rpc('beheer_statistieken'),sb.rpc('beheer_gebruikers'),sb.from('plans').select('*').order('price_cents_month')]);
+ if(S.view!=='beheer')return;
+ const f=st.error||gb.error||pl.error;if(f){app(`<h1>Beheer</h1><div class="meld fout">${esc(nlFout(f))}</div>`);return}
+ const x=st.data||{},g=gb.data||[];S.plannen=pl.data||[];
+ app(`<h1>Beheer</h1><p class="klein-tekst">Je ziet hier alleen tellingen en accountgegevens. Klanten en de inhoud van offertes van gebruikers zijn bewust niet zichtbaar (privacy).</p>
+ <div class="tegels"><div class="tegel"><b>${esc(x.gebruikers)}</b><span>Gebruikers (${esc(x.gebruikers_deze_maand)} nieuw deze maand)</span></div><div class="tegel"><b>${esc(x.bevestigd)}</b><span>E-mail bevestigd</span></div>
+ <div class="tegel"><b>${esc(x.met_bedrijf)}</b><span>Met bedrijfsprofiel</span></div><div class="tegel"><b>${esc(x.offertes)}</b><span>Offertes (${esc(x.definitief)} definitief, ${esc(x.offertes_deze_maand)} deze maand)</span></div></div>
+ <div class="card"><h2>Gebruikers</h2><div class="tw"><table><thead><tr><th>E-mail</th><th>Bedrijf</th><th>Aangemaakt</th><th>Laatst ingelogd</th><th>Bevestigd</th><th class="r">Offertes</th></tr></thead><tbody>
+ ${g.map(u=>`<tr><td>${esc(u.email)}${u.is_beheerder?' <span class="badge def">beheerder</span>':''}</td><td>${esc(u.bedrijf||'-')}</td><td>${esc(datumTijd(u.aangemaakt))}</td><td>${esc(datumTijd(u.laatst_ingelogd))}</td><td>${u.bevestigd?'Ja':'Nee'}</td><td class="r">${esc(u.offertes)}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="card"><h2>Abonnementen</h2><p class="klein-tekst">Status "concept" is nog niet zichtbaar voor gebruikers. Betalen kan pas na het koppelen van Stripe (later).</p>
+ ${S.plannen.map(p=>`<form data-form="plan" data-code="${esc(p.code)}" novalidate class="planrij"><div class="g">
+  <label>Naam<input name="name" maxlength="60" value="${esc(p.name)}"></label>
+  <label>Prijs per maand (&euro;, excl. btw)<input name="prijs" inputmode="decimal" value="${esc(euroTxt(p.price_cents_month))}"></label>
+  <label>Max. offertes per maand<input name="max" type="number" min="0" max="100000" value="${esc(p.max_quotes_month)}"></label>
+  <label>Status<select name="status"><option value="concept"${p.status==='concept'?' selected':''}>Concept (verborgen)</option><option value="actief"${p.status==='actief'?' selected':''}>Actief</option></select></label></div>
+  <div class="acties"><label style="display:inline-flex;align-items:center"><input type="checkbox" name="logo"${p.custom_logo?' checked':''}>Eigen logo</label>
+  <label style="display:inline-flex;align-items:center"><input type="checkbox" name="designs"${p.multiple_designs?' checked':''}>Meerdere ontwerpen</label>
+  <button class="p" type="submit">Opslaan</button></div></form>`).join('<hr>')}</div>`)}
+async function doPlan(f){
+ const naam=f.name.value.trim();if(!naam)return meld(f,'Vul een naam in.');
+ const c=euroNaarCenten(f.prijs.value);if(c==null||c>1000000)return meld(f,'Vul een geldige prijs in (maximaal € 10.000).');
+ const mx=Number(f.max.value);if(!Number.isInteger(mx)||mx<0||mx>100000)return meld(f,'Vul bij max. offertes een heel getal tussen 0 en 100.000 in.');
+ if(f.status.value==='actief'&&!await bevestig(`Abonnement "${naam}" wordt zichtbaar voor alle gebruikers.`,{kop:'Abonnement activeren?',ja:'Ja, activeren'}))return;
+ bezig(f,true);const {error}=await sb.from('plans').update({name:naam,price_cents_month:c,max_quotes_month:mx,status:f.status.value,custom_logo:f.logo.checked,multiple_designs:f.designs.checked}).eq('code',f.dataset.code);bezig(f,false);
+ if(error)return meld(f,nlFout(error));toast('Abonnement opgeslagen.');vBeheer()}
+
 /* ---------- klanten ---------- */
 function vKlanten(){
  const e=S.klantEdit,k=e==='nieuw'?{}:S.customers.find(x=>x.id===e);
@@ -1158,7 +1191,7 @@ async function exporteer(){
 /* ---------- events ---------- */
 document.addEventListener('submit',e=>{
  const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
- ({login:doLogin,registreer:doRegistreer,vergeten:doVergeten,nieuwww:doNieuwWw,klant:doKlant,prijs:doPrijs,marges:doMarges,bedrijf:doBedrijf,offerte:()=>{}})[f.dataset.form](f)});
+ ({login:doLogin,registreer:doRegistreer,vergeten:doVergeten,nieuwww:doNieuwWw,klant:doKlant,prijs:doPrijs,marges:doMarges,plan:doPlan,bedrijf:doBedrijf,offerte:()=>{}})[f.dataset.form](f)});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
  if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte','kopieer'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
@@ -1199,7 +1232,7 @@ sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
  if(session&&session.user){S.linkFout='';
   const zelfde=S.user&&S.user.id===session.user.id;S.user=session.user;if(zelfde||S.recovery)return;
   await laadAlles();if(S.recovery)return;go(S.company?'overzicht':'bedrijf')}
- else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
+ else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.admin=false;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
 },0)});
 render();
 </script>
