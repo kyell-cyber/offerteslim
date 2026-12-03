@@ -75,6 +75,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog .acties{justify-content:flex-end;margin-bottom:0}
 .klein-tekst{color:var(--muted);font-size:.85rem}
 @media (max-width:560px){.rij{grid-template-columns:1fr}.rij .rest{grid-template-columns:1fr 1fr}}
+.nw{white-space:nowrap}
+@media (max-width:600px){table.stapel thead{display:none}table.stapel,table.stapel tbody{display:block}table.stapel tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+ table.stapel td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:right}table.stapel td::before{content:attr(data-l);color:var(--muted);text-align:left}
+ table.stapel td.knoppen{justify-content:flex-end;padding-top:8px}table.stapel td.knoppen::before{content:none}
+ header nav button{padding:5px 9px}}
 @media (prefers-reduced-motion:no-preference){.toast{animation:in .2s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
 </style>
 </head>
@@ -720,7 +725,7 @@ const TYP={arbeid:'Arbeid',materiaal:'Materiaal',voorrijkosten:'Voorrijkosten',o
 const leeg=t=>{t=(t??'').trim();return t===''?null:t};
 const S={linkFout:LINKFOUT,user:null,company:null,customers:[],quotes:[],prijzen:[],prijsEdit:null,view:'laden',authTab:'in',recovery:false,editor:null,klantEdit:null};
 
-function toast(msg,soort='ok'){const d=document.createElement('div');d.className='toast '+soort;d.textContent=msg;$('#toasts').append(d);setTimeout(()=>d.remove(),5500)}
+function toast(msg,soort='ok'){const t=$('#toasts'),d=document.createElement('div');d.className='toast '+soort;d.textContent=msg;t.append(d);while(t.children.length>2)t.firstElementChild.remove();setTimeout(()=>d.remove(),soort==='fout'?7000:4000)}
 function bevestig(tekst,o={}){return new Promise(res=>{const d=$('#dlg');$('#dlgtxt').textContent=tekst;$('#dlgkop').textContent=o.kop||'Weet je het zeker?';$('#dlgja').textContent=o.ja||'Ja';$('#dlgnee').textContent=o.nee||'Annuleren';d.returnValue='nee';d.onclose=()=>res(d.returnValue==='ja');d.showModal()})}
 function nlFout(e){const m=(e&&e.message)||String(e);
  const kaart=[[/Invalid login credentials/i,'E-mailadres of wachtwoord klopt niet.'],[/Email not confirmed/i,'Je e-mailadres is nog niet bevestigd. Open de link in de e-mail die je hebt gekregen.'],
@@ -773,6 +778,7 @@ async function doRegistreer(f){const email=f.email.value.trim(),pw=f.password.va
  if(pw!==f.password2.value)return meld(f,'De twee wachtwoorden zijn niet gelijk.');
  bezig(f,true);const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.href.split('#')[0]}});bezig(f,false);
  if(error)return meld(f,nlFout(error));
+ if(!data.session){f.password.value='';f.password2.value=''}
  if(!data.session)meld(f,'Bijna klaar. Open de e-mail die we je hebben gestuurd en klik op de bevestigingslink. Daarna kun je inloggen.','ok')}
 async function doVergeten(f){const email=f.email.value.trim();if(!geldigEmail(email))return meld(f,'Vul een geldig e-mailadres in.');
  bezig(f,true);const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split('#')[0]});bezig(f,false);
@@ -807,11 +813,11 @@ function vOverzicht(){
 
 /* ---------- offertes ---------- */
 function lijst(qs,acties=true){
- return `<div class="tw"><table><thead><tr><th>Nummer</th><th>Klant</th><th>Project</th><th>Datum</th><th>Status</th><th class="r">Totaal incl. btw</th>${acties?'<th></th>':''}</tr></thead><tbody>${qs.map(q=>`<tr>
- <td><button class="link" data-act="open" data-id="${esc(q.id)}">${esc(q.quote_number)}</button></td><td>${esc(klantNaam(q.customer_id))}</td><td>${esc(q.project_name)}</td><td>${esc(nl(q.quote_date))}</td>
- <td><span class="badge ${q.status==='definitief'?'def':'con'}">${q.status==='definitief'?'Definitief':'Concept'}</span></td>
- <td class="r">${q.total_incl_cents==null?'-':esc(formatEuro(Number(q.total_incl_cents)))}</td>
- ${acties?`<td class="r"><button class="klein" data-act="pdf-lijst" data-id="${esc(q.id)}">PDF</button> <button class="klein" data-act="kopieer" data-id="${esc(q.id)}">Kopiëren</button> <button class="klein danger" data-act="verwijder-offerte" data-id="${esc(q.id)}">Verwijder</button></td>`:''}</tr>`).join('')}</tbody></table></div>`}
+ return `<div class="tw"><table class="stapel"><thead><tr><th>Nummer</th><th>Klant</th><th>Project</th><th>Datum</th><th>Status</th><th class="r">Totaal incl. btw</th>${acties?'<th></th>':''}</tr></thead><tbody>${qs.map(q=>`<tr>
+ <td data-l="Nummer" class="nw"><button class="link" data-act="open" data-id="${esc(q.id)}">${esc(q.quote_number)}</button></td><td data-l="Klant">${esc(klantNaam(q.customer_id))}</td><td data-l="Project">${esc(q.project_name)}</td><td data-l="Datum">${esc(nl(q.quote_date))}</td>
+ <td data-l="Status"><span class="badge ${q.status==='definitief'?'def':'con'}">${q.status==='definitief'?'Definitief':'Concept'}</span></td>
+ <td class="r" data-l="Totaal incl. btw">${q.total_incl_cents==null?'-':esc(formatEuro(Number(q.total_incl_cents)))}</td>
+ ${acties?`<td class="r knoppen"><button class="klein" data-act="pdf-lijst" data-id="${esc(q.id)}">PDF</button> <button class="klein" data-act="kopieer" data-id="${esc(q.id)}">Kopiëren</button> <button class="klein danger" data-act="verwijder-offerte" data-id="${esc(q.id)}">Verwijder</button></td>`:''}</tr>`).join('')}</tbody></table></div>`}
 function vOffertes(){
  app(`<h1>Offertes</h1><div class="acties"><button class="p" data-act="nieuwe-offerte">Nieuwe offerte</button></div>
  <div class="card">${S.quotes.length?lijst(S.quotes):'<p class="klein-tekst">Je hebt nog geen offertes.</p>'}</div>`)}
@@ -819,7 +825,7 @@ function volgendNummer(){const jaar=new Date().getFullYear(),bestaand=new Set(S.
  do{s=jaar+'-'+String(n++).padStart(3,'0')}while(bestaand.has(s));return s}
 function nieuweOfferte(){
  if(!S.company){toast('Vul eerst je bedrijfsgegevens in.','fout');return go('bedrijf')}
- if(!S.customers.length){toast('Voeg eerst een klant toe.','fout');return go('klanten')}
+ if(!S.customers.length){S.klantEdit='nieuw';S.naKlantOfferte=true;go('klanten');toast('Voeg eerst de klant toe voor wie de offerte is. Daarna ga je meteen verder met je offerte.');return}
  const d=vandaag();
  S.editor={id:null,status:'concept',customer_id:S.customers[0].id,quote_number:volgendNummer(),quote_date:d,valid_until:plusDagen(d,S.company.default_validity_days||30),project_name:'',description:'',
   payment_terms:S.company.default_payment_terms||'',remarks:'',design:S.company.design||'klassiek',discount_kind:'geen',discount_value:0,
@@ -1142,7 +1148,7 @@ async function doKlant(f){
  const rij={user_id:S.user.id,name:naam,company:leeg(f.company.value),address:leeg(f.address.value),email:leeg(f.email.value),phone:leeg(f.phone.value),kvk_number:leeg(f.kvk_number.value),vat_number:leeg(f.vat_number.value)};
  bezig(f,true);const q=S.klantEdit==='nieuw'?await sb.from('customers').insert(rij):await sb.from('customers').update(rij).eq('id',S.klantEdit);bezig(f,false);
  if(q.error)return meld(f,nlFout(q.error));
- S.klantEdit=null;await laadAlles();toast('Klant opgeslagen.');render()}
+ S.klantEdit=null;await laadAlles();toast('Klant opgeslagen.');if(S.naKlantOfferte){S.naKlantOfferte=false;return nieuweOfferte()}render()}
 async function verwijderKlant(id){
  const k=S.customers.find(x=>x.id===id);if(!k||!await bevestig(`Klant ${k.name} wordt verwijderd.`,{kop:'Klant verwijderen?',ja:'Ja, verwijderen'}))return;
  const {error}=await sb.from('customers').delete().eq('id',id);if(error)return toast(nlFout(error),'fout');
@@ -1197,7 +1203,7 @@ document.addEventListener('click',async e=>{
  if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte','kopieer'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
  if(['nav','uitloggen','open','nieuwe-offerte','kopieer'].includes(a))S.vuil=false;
  if(a==='tab'){S.linkFout='';S.authTab=b.dataset.to;return render()}
- if(a==='nav'){S.klantEdit=null;S.prijsEdit=null;return go(b.dataset.to)}
+ if(a==='nav'){S.klantEdit=null;S.prijsEdit=null;S.naKlantOfferte=false;return go(b.dataset.to)}
  if(a==='uitloggen'){await sb.auth.signOut();return}
  if(a==='nieuwe-offerte')return nieuweOfferte();
  if(a==='open')return openOfferte(id);
