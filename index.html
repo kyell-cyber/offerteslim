@@ -37,7 +37,9 @@ button.p{background:var(--navy);color:#fff}button.p:hover:not(:disabled){backgro
 button.g2{border-color:var(--green)}
 label.knop{display:inline-block;font:inherit;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--navy);background:var(--panel);color:var(--ink)}label.knop:focus-within{outline:2px solid var(--green)}
 .logovak{min-height:60px;display:flex;align-items:center;padding:8px;border:1px dashed var(--line);border-radius:8px;margin:8px 0;background:#fff}.logovak img{max-height:80px;max-width:min(240px,100%)}
-button.link{border:0;background:none;color:var(--green);padding:0;text-decoration:underline}
+button.link{border:0;background:none;color:#16674a;padding:0;text-decoration:underline}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.link{color:#8fd3b6}:root:not([data-theme="light"]) button.danger{border-color:#ff8a8a;color:#ff9a9a}}
+.logovak .klein-tekst{color:#4a5a70}
 button.danger{border-color:#b33a3a;color:#b33a3a}
 button.klein{padding:4px 10px;font-size:.85rem}
 button:disabled{opacity:.5;cursor:not-allowed}
@@ -45,7 +47,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .tegels{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .tegel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
 .tegel b{display:block;font-size:1.7rem;color:var(--navy)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tegel b{color:#8fd3b6}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tegel b,:root:not([data-theme="light"]) .plan .prijs{color:#8fd3b6}}
 .tegel span{color:var(--muted);font-size:.85rem}
 .tw{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
