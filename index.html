@@ -64,7 +64,11 @@ td.r,th.r{text-align:right;white-space:nowrap}
 #chat{position:fixed;right:16px;bottom:76px;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 110px));z-index:61;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;flex-direction:column}
 #chat[hidden]{display:none}.chatkop{display:flex;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}.chatdicht{border:0;background:none;font-size:1.1rem;padding:4px 8px;color:var(--ink)}
 #chatlog{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
-.bericht{max-width:88%;padding:9px 12px;border-radius:12px;font-size:.92rem;line-height:1.45;white-space:pre-line}.bericht.bot{background:var(--okbg);color:var(--okink);align-self:flex-start}.bericht.ik{background:var(--navy);color:#fff;align-self:flex-end}
+.bericht{max-width:88%;padding:9px 12px;border-radius:12px;font-size:.92rem;line-height:1.45;white-space:pre-line}.bericht.bot{background:var(--okbg);color:var(--okink);align-self:flex-start}.bericht.ik{background:var(--navy);color:#fff;align-self:flex-end}.bericht.meld{background:var(--warn);color:var(--warnink);align-self:stretch;max-width:100%;font-size:.84rem}.bericht.denkt{opacity:.75;font-style:italic}
+.aibox{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:4px 0 14px;background:var(--bg)}.aibox>summary{cursor:pointer;font-weight:600;padding:4px 0}.aibox[open]>summary{margin-bottom:8px}
+.ailijst{list-style:none;padding:0;margin:8px 0}.ailijst li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;background:var(--panel)}.ailijst label{display:flex;gap:10px;align-items:flex-start;font-weight:400}.ailijst input{margin-top:4px}
+.ailijst em{color:var(--warnink);background:var(--warn);font-style:normal;padding:0 4px;border-radius:4px}
+input.invullen,select.invullen{outline:2px solid #d98a00;outline-offset:1px;background:var(--warn);color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:.82rem;padding:5px 10px;border-radius:14px}
 #chatform{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}#chatform input{flex:1;min-width:0}
 @media (max-width:600px){#chat{right:8px;left:8px;width:auto;bottom:72px;height:calc(100vh - 140px)}}
@@ -846,7 +850,7 @@ const bezig=(f,aan)=>$$('button',f).forEach(b=>{if(b.type!=='button'||b.dataset.
 
 /* ---------- navigatie ---------- */
 function menuDicht(){document.body.classList.remove('menu-open');const k=$('#menuknop');if(k)k.setAttribute('aria-expanded','false');$('#menudek').hidden=true}
-function go(view,param){S.view=view;if(param!==undefined)S.param=param;render();window.scrollTo(0,0)}
+function go(view,param){S.view=view;S.ai=null;if(param!==undefined)S.param=param;render();window.scrollTo(0,0)}
 function render(){
  const ingelogd=!!S.user&&!S.recovery;
  $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#zij').hidden=!ingelogd;$('#menuknop').hidden=!ingelogd;document.body.classList.toggle('ingelogd',ingelogd);$('#wie').textContent=S.user&&S.user.email||'';menuDicht();$('#navbeheer').hidden=!S.admin;$('#navabo').hidden=!!S.admin;
@@ -958,7 +962,7 @@ function lijst(qs,acties=true){
  <td class="r" data-l="Totaal incl. btw">${q.total_incl_cents==null?'-':esc(formatEuro(Number(q.total_incl_cents)))}</td>
  ${acties?`<td class="r knoppen"><button class="klein" data-act="pdf-lijst" data-id="${esc(q.id)}">PDF</button> <button class="klein" data-act="kopieer" data-id="${esc(q.id)}">Kopiëren</button> <button class="klein danger" data-act="verwijder-offerte" data-id="${esc(q.id)}">Verwijder</button></td>`:''}</tr>`).join('')}</tbody></table></div>`}
 function vOffertes(){
- app(`<h1>Offertes</h1><div class="acties"><button class="p" data-act="nieuwe-offerte">Nieuwe offerte</button></div>
+ app(`<h1>Offertes</h1><div class="acties"><button class="p" data-act="nieuwe-offerte">Nieuwe offerte</button><button data-act="importeer-offerte">Oude offerte overnemen met AI</button></div>
  <div class="card">${S.quotes.length?lijst(S.quotes):'<p class="klein-tekst">Je hebt nog geen offertes.</p>'}</div>`)}
 function volgendNummer(){const jaar=new Date().getFullYear(),bestaand=new Set(S.quotes.map(q=>q.quote_number));let n=S.quotes.filter(q=>q.quote_number.startsWith(jaar+'-')).length+1,s;
  do{s=jaar+'-'+String(n++).padStart(3,'0')}while(bestaand.has(s));return s}
@@ -1011,7 +1015,7 @@ function vEditor(){
   <label>Projectnaam<input name="project" maxlength="200" value="${esc(E.project_name)}"></label>
   <label>Ontwerp van de PDF<select name="ontwerp">${ontwerpOpties(E.design)}</select></label></div>
   <label style="margin-top:10px">Omschrijving van de werkzaamheden<textarea name="omschr" maxlength="5000">${esc(E.description)}</textarea></label></div>
- <div class="card">${ro?'<h2>Werkzaamheden en kosten</h2>':stapKop(2,'Werkzaamheden en kosten','Zet elk onderdeel op een eigen regel: wat je doet, hoeveel, de prijs per stuk (excl. btw) en het btw-tarief. Vaste regels kies je uit je prijslijst. De app rekent alles uit; het btw-tarief kies je altijd zelf.')}<div id="regels">${E.regels.map(rijHtml).join('')}</div>${ro?'':`<div class="acties" style="margin-bottom:0"><button type="button" data-act="add-rij">Regel toevoegen</button>${S.prijzen.length?`<label style="flex:1 1 220px">Uit je prijslijst<select id="uitprijslijst"><option value="">Kies een vaste regel…</option>${S.prijzen.map(p=>`<option value="${esc(p.id)}">${esc(p.description)} (${esc(formatEuro(Number(p.unit_price_cents)))})</option>`).join('')}</select></label>`:'<span class="klein-tekst">Tip: zet vaste regels in je <button type="button" class="link" data-act="nav" data-to="prijslijst">prijslijst</button>, dan voeg je ze hier met één klik toe.</span>'}</div>`}</div>
+ <div class="card">${ro?'<h2>Werkzaamheden en kosten</h2>':stapKop(2,'Werkzaamheden en kosten','Zet elk onderdeel op een eigen regel: wat je doet, hoeveel, de prijs per stuk (excl. btw) en het btw-tarief. Vaste regels kies je uit je prijslijst. De app rekent alles uit; het btw-tarief kies je altijd zelf.')}${ro?'':aiBox()}<div id="regels">${E.regels.map(rijHtml).join('')}</div>${ro?'':`<div class="acties" style="margin-bottom:0"><button type="button" data-act="add-rij">Regel toevoegen</button>${S.prijzen.length?`<label style="flex:1 1 220px">Uit je prijslijst<select id="uitprijslijst"><option value="">Kies een vaste regel…</option>${S.prijzen.map(p=>`<option value="${esc(p.id)}">${esc(p.description)} (${esc(formatEuro(Number(p.unit_price_cents)))})</option>`).join('')}</select></label>`:'<span class="klein-tekst">Tip: zet vaste regels in je <button type="button" class="link" data-act="nav" data-to="prijslijst">prijslijst</button>, dan voeg je ze hier met één klik toe.</span>'}</div>`}</div>
  <div class="card">${ro?'<h2>Korting</h2>':stapKop(3,'Korting (optioneel)','Wil je korting geven? Kies een percentage of een vast bedrag. Geen korting? Sla deze stap dan over.')}<div class="g"><label>Soort<select name="k_soort"><option value="geen"${E.discount_kind==='geen'?' selected':''}>Geen korting</option><option value="percentage"${E.discount_kind==='percentage'?' selected':''}>Percentage</option><option value="bedrag"${E.discount_kind==='bedrag'?' selected':''}>Vast bedrag</option></select></label>
   <label>Waarde (% of &euro;)<input name="k_waarde" inputmode="decimal" value="${esc(kw)}"></label></div></div>
  <div class="card">${ro?'<h2>Voorwaarden</h2>':stapKop(4,'Voorwaarden','Je standaard betalingsvoorwaarden staan er al. Pas ze aan als dat voor deze klant nodig is.')}<label>Betalingsvoorwaarden<textarea name="betaal" maxlength="2000">${esc(E.payment_terms)}</textarea></label>
@@ -1021,7 +1025,54 @@ function vEditor(){
  <div class="acties">
   ${ro?'':`<button class="p" data-act="bewaar">Opslaan als concept</button><label style="display:inline-flex;align-items:center"><input type="checkbox" id="gecheckt">Ik heb alle bedragen gecontroleerd</label><button class="g2" data-act="definitief" id="defbtn" disabled>Definitief maken</button>`}
   <button data-act="pdf-editor">PDF downloaden</button>${E.id?`<button data-act="kopieer" data-id="${esc(E.id)}">Kopiëren als nieuwe offerte</button>`:''}<button data-act="nav" data-to="offertes">Terug naar offertes</button></div>`);
- toonTotalen()}
+ toonTotalen();if(!ro){toonAiUitkomst();aiStandLaden()}}
+function aiBox(){return `<details class="aibox" id="aibox"${S.aiOpen?' open':''}><summary>✨ Laat de AI helpen <span class="klein-tekst" style="font-weight:400">(regels voorstellen of een oude offerte overnemen)</span></summary>
+ <p class="klein-tekst">De AI verzint geen prijzen, btw of aantallen. Prijzen en btw komen alleen uit je eigen prijslijst of je eigen document. Jij controleert alles voordat het in je offerte komt. <span id="aistand"></span></p>
+ <label>Beschrijf het werk in je eigen woorden<textarea id="aitekst" maxlength="2000" placeholder="Bijvoorbeeld: woonkamer schilderen, muren en plafond, 12 uur werk, plus voorrijden"></textarea></label>
+ <div class="acties" style="margin-top:8px"><button type="button" class="p" data-act="ai-voorstel" id="aivoorstelknop">Regels laten voorstellen</button><label class="knop">Oude offerte overnemen (PDF of foto)<input type="file" id="aibestand" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label></div>
+ <div id="aiuitkomst" aria-live="polite"></div></details>`}
+function aiStandZet(st){const el=$('#aistand');if(el&&st)el.textContent=st.max==null?(S.admin?'Als beheerder heb je geen limiet.':''):`AI-offertes deze maand: ${st.gebruikt} van ${st.max}.`}
+async function aiStandLaden(){const el=$('#aistand');if(!el)return;const {data}=await sb.rpc('ai_stand');const e2=$('#aistand');if(!e2||!data)return;
+ e2.textContent=data.offerte_max==null?(S.admin?'Als beheerder heb je geen limiet.':''):`AI-offertes deze maand: ${data.offerte} van ${data.offerte_max}.`}
+const BRON={prijslijst:'uit je prijslijst',document:'uit je document',ai:'tekst door AI'};
+function toonAiUitkomst(){
+ const u=$('#aiuitkomst');if(!u)return;const v=S.ai;$$('[data-act="ai-voorstel"],#aibestand').forEach(b=>b.disabled=!!(v&&v.bezig));
+ if(!v){u.innerHTML='';return}
+ if(v.bezig){u.innerHTML=`<p class="klein-tekst" role="status">${esc(v.bezig)}</p>`;return}
+ if(v.fout){u.innerHTML=`<div class="hint">${esc(v.fout)}</div>`;return}
+ if(!v.regels.length){u.innerHTML='<div class="hint">De AI kon hier geen offerteregels uit halen. Probeer een duidelijkere beschrijving of een scherpere foto.</div>';return}
+ const leegVeld=t=>`<em>${t}</em>`;
+ u.innerHTML=`<h3 style="margin:12px 0 4px">Voorstel van de AI: controleer en kies</h3><p class="klein-tekst">Vink uit wat je niet wilt. Gemarkeerde velden vul je daarna zelf in.</p>${v.project?`<p>Projectnaam gevonden: <b>${esc(v.project)}</b></p>`:''}
+ <ul class="ailijst">${v.regels.map((r,i)=>`<li><label><input type="checkbox" class="aikies" data-i="${i}" checked><span><b>${esc(r.omschrijving)}</b> <span class="badge ${r.bron==='ai'?'con':'def'}">${esc(BRON[r.bron]||'')}</span><br>
+ <span class="klein-tekst">${esc(TYP[r.soort]||'Overig')} · aantal ${r.aantal==null?leegVeld('vul zelf in'):esc(fmtA(Math.round(r.aantal*100)))} · prijs ${r.prijs_centen==null?leegVeld('vul zelf in'):esc(formatEuro(r.prijs_centen))} · ${r.btw&&BTW_TARIEVEN[r.btw]?esc(BTW_TARIEVEN[r.btw].label):'btw '+leegVeld('kies zelf')}</span>${r.toelichting?`<br><span class="klein-tekst">${esc(r.toelichting)}</span>`:''}</span></label></li>`).join('')}</ul>
+ ${v.vragen&&v.vragen.length?`<div class="hint"><b>De AI vraagt zich af:</b><br>${v.vragen.map(esc).join('<br>')}</div>`:''}
+ <div class="acties"><button type="button" class="p" data-act="ai-toevoegen">Gekozen regels toevoegen</button><button type="button" data-act="ai-weg">Voorstel weggooien</button></div>`}
+async function aiVoorstel(){
+ const t=($('#aitekst')||{}).value?.trim()||'';if(t.length<5)return toast('Beschrijf eerst het werk (een paar woorden is genoeg).','fout');
+ S.ai={bezig:'De AI denkt na… dit duurt meestal 5 tot 20 seconden.'};toonAiUitkomst();
+ const r=await aiRoep({actie:'offerte',beschrijving:t});
+ S.ai=r.ok?{regels:r.data.regels||[],vragen:r.data.vragen||[]}:{fout:aiMelding(r)};toonAiUitkomst();if(r.ok)aiStandZet(r.data.stand)}
+const naarBase64=f=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=()=>rej(fr.error);fr.readAsDataURL(f)});
+async function aiImport(inp){
+ const f=inp.files[0];inp.value='';if(!f)return;
+ if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(f.type))return toast('Kies een PDF, JPG, PNG of WEBP-bestand.','fout');
+ if(f.size>5*1024*1024)return toast('Dit bestand is te groot (maximaal 5 MB).','fout');
+ S.ai={bezig:'De AI leest je offerte… dit duurt meestal 10 tot 40 seconden.'};toonAiUitkomst();
+ let data;try{data=await naarBase64(f)}catch(e){S.ai={fout:'Dit bestand kon niet worden gelezen.'};return toonAiUitkomst()}
+ const r=await aiRoep({actie:'import',bestand:{type:f.type,data}});
+ S.ai=r.ok?{regels:r.data.regels||[],vragen:[],project:r.data.project}:{fout:aiMelding(r)};toonAiUitkomst();if(r.ok)aiStandZet(r.data.stand)}
+function aiToevoegen(){
+ const v=S.ai;if(!v||!v.regels)return;const gekozen=$$('.aikies').filter(c=>c.checked).map(c=>v.regels[+c.dataset.i]).filter(Boolean);
+ if(!gekozen.length)return toast('Vink minstens één regel aan.','fout');
+ const rijen=$$('#regels .rij'),eerste=rijen[0];
+ if(rijen.length===1&&!$('.oms',eerste).value.trim()&&!$('.aantal',eerste).value.trim()&&!$('.prijs',eerste).value.trim())eerste.remove();
+ const voor=$$('#regels .rij').length;
+ $('#regels').insertAdjacentHTML('beforeend',gekozen.map(r=>rijHtml({type:TYP[r.soort]?r.soort:'overig',omschrijving:r.omschrijving,aantal:r.aantal==null?'':fmtA(Math.round(r.aantal*100)),prijs:r.prijs_centen==null?'':euroTxt(r.prijs_centen),btw:r.btw&&BTW_TARIEVEN[r.btw]?r.btw:''})).join(''));
+ let open=0;$$('#regels .rij').slice(voor).forEach(rij=>['.aantal','.prijs','.btw'].forEach(c=>{const el=$(c,rij);if(!el.value){el.classList.add('invullen');open++}}));
+ const pr=$('#ed').elements.project;if(v.project&&!pr.value.trim())pr.value=v.project;
+ S.ai=null;S.vuil=true;toonAiUitkomst();toonTotalen();
+ toast(gekozen.length+(gekozen.length===1?' regel':' regels')+' toegevoegd.'+(open?' Vul de oranje gemarkeerde velden zelf in.':' Controleer ze goed.'));
+ const eersteOpen=$('#regels .invullen');if(eersteOpen)eersteOpen.focus()}
 function leesEditorStaat(){
  const f=$('#ed');if(!f)return {};const v=n=>f.elements[n].value,soort=v('k_soort'),w=v('k_waarde');
  let dv=0;try{dv=soort==='percentage'?Number(leesHonderdsten(w)??0):soort==='bedrag'?Number(euroNaarCenten(w)??0):0}catch(e){dv=0}
@@ -1302,7 +1353,7 @@ const KB=[
  {w:['privacy','veilig','beveiliging','wie ziet','gegevens veilig'],v:'Zijn mijn gegevens veilig?',a:'Ja. Alleen jij ziet je bedrijf, klanten en offertes; dat wordt in de database zelf afgedwongen. Je logo en briefpapier staan in een afgeschermde map. De beheerder ziet geen klanten of offerte-inhoud.'},
  {w:['telefoon','mobiel','tablet','app downloaden','iphone','android'],v:'Werkt het op mijn telefoon?',a:'Ja. OfferteSlim werkt in de browser op je telefoon, tablet en computer. Je hoeft niets te installeren.'},
  {w:['rekenen','klopt','berekening','afronding','totaal'],v:'Kloppen de bedragen?',a:'De app rekent met hele centen en vaste rekenregels: btw per tarief over het totaal van de regels, korting eerlijk verdeeld. Bij definitief maken rekent de server alles nog een keer na. Controleer wel altijd je eigen prijzen en aantallen.'},
- {w:['ai','kunstmatige','slim','automatisch invullen','importeren','oude offerte'],v:'Wat doet de AI?',a:'Binnenkort kan de AI je helpen met nette omschrijvingen en met het overnemen van een oude offerte. De AI verzint nooit prijzen, btw of uren: die vul je altijd zelf in of controleer je.'},
+ {w:['ai','kunstmatige','slim','automatisch invullen','importeren','oude offerte'],v:'Wat doet de AI?',a:'De AI helpt op drie manieren: deze assistent beantwoordt je vragen, in een offerte stelt de AI regels voor uit jouw korte beschrijving, en de AI kan de regels overnemen uit een oude offerte (PDF of foto). De AI verzint nooit prijzen, btw of uren: prijzen en btw komen alleen uit je eigen prijslijst of je eigen document, aantallen alleen als jij ze noemt. Je controleert alles voordat je het toevoegt. Hoeveel AI-offertes je per maand kunt maken, hangt af van je abonnement.'},
  {w:['delen','link','online akkoord','goedkeuren','accepteren','akkoord','handtekening','ondertekenen','geaccepteerd'],v:'Kan mijn klant online akkoord geven?',a:'Ja. Maak de offerte definitief en klik op Link maken. Stuur die link naar je klant (kopiëren of met je e-mailprogramma). Je klant bekijkt de offerte online en klikt op Accepteren of Afwijzen. In je offertelijst zie je dan Geaccepteerd of Afgewezen.',go:'offertes',k:'Naar mijn offertes'},
  {w:['geopend','gelezen','bekeken','gezien'],v:'Kan ik zien of mijn klant de offerte heeft geopend?',a:'Ja, als je de offerte via de link hebt gestuurd. In de offerte zie je hoe vaak en wanneer je klant hem heeft geopend. In de lijst staat dan Geopend.'},
  {w:['contact','mens','medewerker','hulp','support','bellen'],v:'Ik wil iemand spreken',a:'Kom je er niet uit met deze hulpassistent? Neem contact op via het e-mailadres dat op de site staat. [Contactgegevens volgen na de KvK-inschrijving.]'}];
@@ -1311,7 +1362,21 @@ function zoekAntwoord(vraag){
  const n=' '+norm(vraag)+' ',woorden=new Set(n.trim().split(' '));
  const score=KB.map((x,i)=>({i,s:x.w.reduce((t,w)=>{const nw=norm(w);return t+(nw.includes(' ')?(n.includes(' '+nw+' ')||n.includes(nw)?3:0):(woorden.has(nw)?2:[...woorden].some(z=>z.length>4&&nw.length>4&&(z.startsWith(nw)||nw.startsWith(z)))?1:0))},0)})).sort((a,b)=>b.s-a.s);
  return {beste:score[0].s>=2?KB[score[0].i]:null,ook:score.filter(x=>x.s>=1).slice(1,3).map(x=>KB[x.i])}}
-async function vraagAntwoord(vraag){return zoekAntwoord(vraag)}
+/* ---------- AI (via de beveiligde tussenstap op Supabase; zonder sleutel valt alles netjes terug) ---------- */
+async function aiRoep(body){
+ try{const {data,error}=await sb.functions.invoke('ai',{body});
+  if(!error&&data&&!data.fout)return {ok:true,data};
+  let j=data&&data.fout?data:null;if(!j){try{j=await error.context.json()}catch(e){}}
+  return {ok:false,fout:j&&j.fout||'netwerk',melding:j&&j.melding}}
+ catch(e){return {ok:false,fout:'netwerk'}}}
+function aiMelding(r){return r.fout==='geen_sleutel'?'De AI is nog niet ingeschakeld. Vul de regels voorlopig zelf in, of kies ze uit je prijslijst.':r.fout==='limiet'?(r.melding||'Je hebt het maximum aantal AI-aanvragen bereikt.')
+ :r.fout==='te_groot'?'Dit bestand is te groot (maximaal 5 MB).':r.fout==='ongeldig_bestand'?'Kies een PDF, JPG, PNG of WEBP-bestand.':r.fout==='niet_ingelogd'?'Je bent niet meer ingelogd. Log opnieuw in.':'De AI is nu even niet bereikbaar. Probeer het over een paar minuten opnieuw.'}
+async function vraagAntwoord(vraag){
+ if(S.user&&S.aiChat!==false){const r=await aiRoep({actie:'chat',vraag,geschiedenis:S.chatGesch||[]});
+  if(r.ok&&r.data.antwoord)return {ai:r.data.antwoord};
+  if(r.fout==='geen_sleutel')S.aiChat=false;
+  if(r.fout==='limiet')return {...zoekAntwoord(vraag),notitie:aiMelding(r)}}
+ return zoekAntwoord(vraag)}
 const SUGGESTIES=['Hoe maak ik een offerte?','Welk btw-tarief moet ik kiezen?','Hoe werkt de gratis proefperiode?','Kan ik mijn eigen offerteontwerp gebruiken?'];
 function chatBericht(tekst,wie){const d=document.createElement('div');d.className='bericht '+wie;d.textContent=tekst;$('#chatlog').append(d);$('#chatlog').scrollTop=1e6;return d}
 function chatKnoppen(lijst){if(!lijst.length)return;const d=document.createElement('div');d.className='chips';lijst.forEach(([tekst,act,to])=>{const b=document.createElement('button');b.type='button';b.className='klein';b.textContent=tekst;b.dataset.act=act;if(to)b.dataset.to=to;d.append(b)});$('#chatlog').append(d);$('#chatlog').scrollTop=1e6}
@@ -1321,7 +1386,11 @@ function chatOpen(){const c=$('#chat');c.hidden=false;$('#chatknop').setAttribut
 function chatDicht(){$('#chat').hidden=true;$('#chatknop').setAttribute('aria-expanded','false');$('#chatknop').focus()}
 async function chatVraag(vraag){
  vraag=String(vraag||'').trim().slice(0,300);if(!vraag)return;chatBericht(vraag,'ik');
- const r=await vraagAntwoord(vraag);
+ const wacht=S.user&&S.aiChat!==false?chatBericht('Even denken…','bot denkt'):null;
+ const r=await vraagAntwoord(vraag);if(wacht)wacht.remove();
+ if(r.ai){if(!S.aiGemeld){S.aiGemeld=true;$('#chatkop').textContent='AI-assistent';chatBericht('Je praat met een AI-assistent. Antwoorden kunnen fouten bevatten: controleer belangrijke dingen zelf. De AI geeft geen btw- of juridisch advies.','meld')}
+  chatBericht(r.ai,'bot');S.chatGesch=[...(S.chatGesch||[]),{rol:'ik',tekst:vraag},{rol:'ai',tekst:r.ai}].slice(-8);return}
+ if(r.notitie)chatBericht(r.notitie,'meld');
  if(r.beste){chatBericht(r.beste.a,'bot');const kn=[];if(r.beste.go&&S.user)kn.push([r.beste.k,'chat-ga',r.beste.go]);r.ook.forEach(x=>{if(x!==r.beste)kn.push([x.v,'chat-vraag'])});chatKnoppen(kn)}
  else{chatBericht('Daar heb ik nog geen antwoord op. Probeer het anders te vragen, of kies een van deze onderwerpen.','bot');chatKnoppen((r.ook.length?r.ook.map(x=>x.v):SUGGESTIES).map(v=>[v,'chat-vraag']))}}
 
@@ -1411,7 +1480,7 @@ function vAbonnement(){
    <label><input type="radio" name="bw" value="maand"${bw==='maand'?' checked':''}><span><b>Maandelijks opzegbaar</b><br><span class="klein-tekst">€ 2,50 per maand extra. Je kunt elke maand opzeggen.</span></span></label></div>
   <div class="plannen">${S.plannenKlant.map(p=>{const hui=a&&a.plan_code===p.code&&a.billing===bw;return `<div class="plan${a&&a.plan_code===p.code?' gekozen':''}"><h3 style="margin:0">${esc(p.name)}</h3>
    <div><span class="prijs">${esc(formatEuro(prijs(p)))}</span> <span class="klein-tekst">per maand excl. btw</span></div>
-   <ul><li>Tot ${esc(p.max_quotes_month)} offertes per maand</li><li>${p.custom_logo?'Eigen logo op je offertes':'Zonder eigen logo'}</li><li>${p.multiple_designs?'Alle ontwerpen, ook eigen briefpapier':'Eén standaardontwerp'}</li></ul>
+   <ul><li>Tot ${esc(p.max_quotes_month)} offertes per maand</li><li>${esc(p.ai_offertes_maand??20)} AI-offertes per maand</li><li>${p.custom_logo?'Eigen logo op je offertes':'Zonder eigen logo'}</li><li>${p.multiple_designs?'Alle ontwerpen, ook eigen briefpapier':'Eén standaardontwerp'}</li></ul>
    ${hui?'<button disabled>Huidig abonnement</button>':`<button class="p" data-act="abo-kies" data-id="${esc(p.code)}">${a?'Kies '+esc(p.name):'Start 14 dagen gratis'}</button>`}</div>`}).join('')}</div>
   <p class="klein-tekst">Alle prijzen zijn exclusief btw. Betalen gebeurt pas na de proefperiode; die mogelijkheid komt binnenkort in de app.</p>`}</div>`)}
 async function kiesAbonnement(code){
@@ -1455,6 +1524,7 @@ async function vBeheer(){
   <label>Naam<input name="name" maxlength="60" value="${esc(p.name)}"></label>
   <label>Prijs per maand (&euro;, excl. btw)<input name="prijs" inputmode="decimal" value="${esc(euroTxt(p.price_cents_month))}"></label>
   <label>Max. offertes per maand<input name="max" type="number" min="0" max="100000" value="${esc(p.max_quotes_month)}"></label>
+  <label>Max. AI-offertes per maand<input name="aimax" type="number" min="0" max="10000" value="${esc(p.ai_offertes_maand??20)}"></label>
   <label>Status<select name="status"><option value="concept"${p.status==='concept'?' selected':''}>Concept (verborgen)</option><option value="actief"${p.status==='actief'?' selected':''}>Actief</option></select></label></div>
   <div class="acties"><label style="display:inline-flex;align-items:center"><input type="checkbox" name="logo"${p.custom_logo?' checked':''}>Eigen logo</label>
   <label style="display:inline-flex;align-items:center"><input type="checkbox" name="designs"${p.multiple_designs?' checked':''}>Meerdere ontwerpen</label>
@@ -1463,8 +1533,9 @@ async function doPlan(f){
  const naam=f.name.value.trim();if(!naam)return meld(f,'Vul een naam in.');
  const c=euroNaarCenten(f.prijs.value);if(c==null||c>1000000)return meld(f,'Vul een geldige prijs in (maximaal € 10.000).');
  const mx=Number(f.max.value);if(!Number.isInteger(mx)||mx<0||mx>100000)return meld(f,'Vul bij max. offertes een heel getal tussen 0 en 100.000 in.');
+ const aimx=Number(f.aimax.value);if(!Number.isInteger(aimx)||aimx<0||aimx>10000)return meld(f,'Vul bij max. AI-offertes een heel getal tussen 0 en 10.000 in.');
  if(f.status.value==='actief'&&!await bevestig(`Abonnement "${naam}" wordt zichtbaar voor alle gebruikers.`,{kop:'Abonnement activeren?',ja:'Ja, activeren'}))return;
- bezig(f,true);const {error}=await sb.from('plans').update({name:naam,price_cents_month:c,max_quotes_month:mx,status:f.status.value,custom_logo:f.logo.checked,multiple_designs:f.designs.checked}).eq('code',f.dataset.code);bezig(f,false);
+ bezig(f,true);const {error}=await sb.from('plans').update({name:naam,price_cents_month:c,max_quotes_month:mx,ai_offertes_maand:aimx,status:f.status.value,custom_logo:f.logo.checked,multiple_designs:f.designs.checked}).eq('code',f.dataset.code);bezig(f,false);
  if(error)return meld(f,nlFout(error));toast('Abonnement opgeslagen.');vBeheer()}
 
 /* ---------- klanten ---------- */
@@ -1538,12 +1609,16 @@ document.addEventListener('submit',e=>{
  ({akkoord:()=>pubBeslis(true),login:doLogin,registreer:doRegistreer,vergeten:doVergeten,nieuwww:doNieuwWw,klant:doKlant,prijs:doPrijs,marges:doMarges,plan:doPlan,bedrijf:doBedrijf,offerte:()=>{}})[f.dataset.form](f)});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
- if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte','kopieer'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
- if(['nav','uitloggen','open','nieuwe-offerte','kopieer'].includes(a))S.vuil=false;
+ if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte','kopieer','importeer-offerte'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
+ if(['nav','uitloggen','open','nieuwe-offerte','kopieer','importeer-offerte'].includes(a))S.vuil=false;
  if(a==='tab'){S.linkFout='';S.authTab=b.dataset.to;return render()}
  if(a==='nav'){S.klantEdit=null;S.prijsEdit=null;S.naKlantOfferte=false;return go(b.dataset.to)}
  if(a==='uitloggen'){await sb.auth.signOut();return}
  if(a==='nieuwe-offerte')return nieuweOfferte();
+ if(a==='importeer-offerte'){S.aiOpen=true;S.ai=null;nieuweOfferte();S.aiOpen=false;return}
+ if(a==='ai-voorstel')return aiVoorstel();
+ if(a==='ai-toevoegen')return aiToevoegen();
+ if(a==='ai-weg'){S.ai=null;return toonAiUitkomst()}
  if(a==='open')return openOfferte(id);
  if(a==='verwijder-offerte')return verwijderOfferte(id);
  if(a==='pdf-lijst')return pdfLijst(id);
@@ -1582,11 +1657,11 @@ document.addEventListener('click',async e=>{
  if(a==='prijs-annuleer'){S.prijsEdit=null;return render()}
  if(a==='prijs-bewerk'){S.prijsEdit=id;return render()}
  if(a==='prijs-verwijder')return verwijderPrijs(id)});
-const markeer=e=>{if(e.target.closest('#ed')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
+const markeer=e=>{if(e.target.closest('#ed')&&!e.target.closest('#aibox')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
 window.addEventListener('beforeunload',e=>{if(S.vuil&&$('#ed')){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('dialog[open]'))return;if(document.body.classList.contains('menu-open')){menuDicht();$('#menuknop').focus();return}if(!$('#chat').hidden)chatDicht()});
-document.addEventListener('input',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
-document.addEventListener('change',e=>{if(e.target.name==='bw'&&S.view==='abonnement'){S.aboBilling=e.target.value;return render()}if(e.target.id==='logobestand')return uploadLogo(e.target);if(e.target.id==='bpbestand')return uploadBriefpapier(e.target);if(e.target.id==='uitprijslijst')return voegPrijsToe(e.target);markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+document.addEventListener('input',e=>{if(e.target.id==='aitekst')return;if(e.target.classList)e.target.classList.remove('invullen');markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+document.addEventListener('change',e=>{if(e.target.name==='bw'&&S.view==='abonnement'){S.aboBilling=e.target.value;return render()}if(e.target.id==='logobestand')return uploadLogo(e.target);if(e.target.id==='bpbestand')return uploadBriefpapier(e.target);if(e.target.id==='uitprijslijst')return voegPrijsToe(e.target);if(e.target.id==='aibestand')return aiImport(e.target);if(e.target.classList&&e.target.classList.contains('aikies'))return;markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
