@@ -684,6 +684,8 @@ function berekenOfferte(invoer) {
 const SUPA_URL='https://fvrfejfzyvlnjvquulli.supabase.co';
 const SUPA_KEY='sb_publishable_bZ1inELIEcV0h61_eYKptw_OBLLPksm';
 const HERSTEL=/type=recovery/.test(location.hash);
+const LINKFOUT=/error_code=|error=access_denied/.test(location.hash)?(/otp_expired|expired/i.test(decodeURIComponent(location.hash))?'Deze link is verlopen of al eens gebruikt. Een link uit de e-mail werkt maar één keer en maar een beperkte tijd. Vraag hieronder een nieuwe link aan.':'Deze link werkt niet (meer). Vraag hieronder een nieuwe link aan.'):'';
+if(LINKFOUT)history.replaceState(null,'',location.pathname+location.search);
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -695,7 +697,7 @@ const vandaag=()=>new Date().toISOString().slice(0,10);
 const plusDagen=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
 const TYP={arbeid:'Arbeid',materiaal:'Materiaal',voorrijkosten:'Voorrijkosten',overig:'Overig'};
 const leeg=t=>{t=(t??'').trim();return t===''?null:t};
-const S={user:null,company:null,customers:[],quotes:[],view:'laden',authTab:'in',recovery:false,editor:null,klantEdit:null};
+const S={linkFout:LINKFOUT,user:null,company:null,customers:[],quotes:[],view:'laden',authTab:'in',recovery:false,editor:null,klantEdit:null};
 
 function toast(msg,soort='ok'){const d=document.createElement('div');d.className='toast '+soort;d.textContent=msg;$('#toasts').append(d);setTimeout(()=>d.remove(),5500)}
 function bevestig(tekst,o={}){return new Promise(res=>{const d=$('#dlg');$('#dlgtxt').textContent=tekst;$('#dlgkop').textContent=o.kop||'Weet je het zeker?';$('#dlgja').textContent=o.ja||'Ja';$('#dlgnee').textContent=o.nee||'Annuleren';d.returnValue='nee';d.onclose=()=>res(d.returnValue==='ja');d.showModal()})}
@@ -723,9 +725,9 @@ function vLaden(){app('<p>Laden...</p>')}
 
 /* ---------- inloggen ---------- */
 function vAuth(){
- const t=S.authTab;
+ if(S.linkFout&&S.authTab==='in')S.authTab='vergeten';const t=S.authTab;
  app(`<div class="auth card"><h1>${t==='in'?'Inloggen':t==='nieuw'?'Account maken':'Wachtwoord vergeten'}</h1>
- <div class="hint">Dit is een testomgeving. Gebruik alleen fictieve gegevens.</div>
+ ${S.linkFout?`<div class="meld fout" role="alert">${esc(S.linkFout)}</div>`:''}<div class="hint">Dit is een testomgeving. Gebruik alleen fictieve gegevens.</div>
  <div class="tabs"><button type="button" data-act="tab" data-to="in" aria-pressed="${t==='in'}">Inloggen</button><button type="button" data-act="tab" data-to="nieuw" aria-pressed="${t==='nieuw'}">Account maken</button></div>
  <form data-form="${t==='in'?'login':t==='nieuw'?'registreer':'vergeten'}" novalidate>
   <label>E-mailadres<input name="email" type="email" autocomplete="email" required></label>
@@ -991,7 +993,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
  if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
  if(['nav','uitloggen','open','nieuwe-offerte'].includes(a))S.vuil=false;
- if(a==='tab'){S.authTab=b.dataset.to;return render()}
+ if(a==='tab'){S.linkFout='';S.authTab=b.dataset.to;return render()}
  if(a==='nav'){S.klantEdit=null;return go(b.dataset.to)}
  if(a==='uitloggen'){await sb.auth.signOut();return}
  if(a==='nieuwe-offerte')return nieuweOfferte();
@@ -1016,7 +1018,7 @@ document.addEventListener('change',e=>{markeer(e);if(e.target.closest('#ed'))too
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
  if((ev==='PASSWORD_RECOVERY'||(HERSTEL&&!S.recoveryKlaar))&&session){S.user=session.user;S.recovery=true;go('herstel');return}
- if(session&&session.user){
+ if(session&&session.user){S.linkFout='';
   const zelfde=S.user&&S.user.id===session.user.id;S.user=session.user;if(zelfde||S.recovery)return;
   await laadAlles();if(S.recovery)return;go(S.company?'overzicht':'bedrijf')}
  else{S.user=null;S.company=null;S.customers=[];S.quotes=[];S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
