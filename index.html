@@ -35,6 +35,8 @@ input[type=checkbox]{width:auto;margin:0 8px 0 0}
 button{font:inherit;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--navy);background:var(--panel);color:var(--ink)}
 button.p{background:var(--navy);color:#fff}button.p:hover:not(:disabled){background:var(--navy2)}
 button.g2{border-color:var(--green)}
+label.knop{display:inline-block;font:inherit;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--navy);background:var(--panel);color:var(--ink)}label.knop:focus-within{outline:2px solid var(--green)}
+.logovak{min-height:60px;display:flex;align-items:center;padding:8px;border:1px dashed var(--line);border-radius:8px;margin:8px 0;background:#fff}.logovak img{max-height:80px;max-width:min(240px,100%)}
 button.link{border:0;background:none;color:var(--green);padding:0;text-decoration:underline}
 button.danger{border-color:#b33a3a;color:#b33a3a}
 button.klein{padding:4px 10px;font-size:.85rem}
@@ -888,19 +890,49 @@ async function verwijderOfferte(id){
  const {error}=await sb.from('quotes').delete().eq('id',id);if(error)return toast(nlFout(error),'fout');
  await laadAlles();toast('Offerte verwijderd.');render()}
 
+/* ---------- logo ---------- */
+async function laadLogo(){
+ const p=S.company&&S.company.logo_path;if(!p)return null;
+ if(S.logo&&S.logo.pad===p)return S.logo.data;
+ const {data,error}=await sb.storage.from('logos').download(p);if(error||!data)return null;
+ const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(data)});
+ if(url)S.logo={pad:p,data:url};return url}
+function maakLogoPng(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{URL.revokeObjectURL(u);const sc=Math.min(1,600/img.naturalWidth,300/img.naturalHeight),w=Math.max(1,Math.round(img.naturalWidth*sc)),h=Math.max(1,Math.round(img.naturalHeight*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>b?res(b):rej(new Error('logo')),'image/png')};
+ img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('geen afbeelding'))};img.src=u})}
+async function uploadLogo(input){
+ const f=input.files&&input.files[0];input.value='';if(!f)return;
+ if(!S.company)return toast('Sla eerst je bedrijfsgegevens op.','fout');
+ if(!['image/png','image/jpeg'].includes(f.type))return toast('Kies een PNG- of JPG-bestand.','fout');
+ if(f.size>1048576)return toast('Dit bestand is groter dan 1 MB. Kies een kleiner bestand.','fout');
+ let png;try{png=await maakLogoPng(f)}catch(e){return toast('Dit bestand is geen geldige afbeelding.','fout')}
+ const pad=S.user.id+'/logo.png';
+ const up=await sb.storage.from('logos').upload(pad,png,{upsert:true,contentType:'image/png'});if(up.error)return toast(nlFout(up.error),'fout');
+ const {error}=await sb.from('companies').update({logo_path:pad}).eq('user_id',S.user.id);if(error)return toast(nlFout(error),'fout');
+ S.logo=null;await laadAlles();toast('Logo opgeslagen.');render()}
+async function verwijderLogo(){
+ if(!S.company||!S.company.logo_path)return;
+ if(!await bevestig('Je logo wordt van je offertes gehaald.',{kop:'Logo verwijderen?',ja:'Ja, verwijderen'}))return;
+ const p=S.company.logo_path,{error}=await sb.from('companies').update({logo_path:null}).eq('user_id',S.user.id);if(error)return toast(nlFout(error),'fout');
+ await sb.storage.from('logos').remove([p]);S.logo=null;await laadAlles();toast('Logo verwijderd.');render()}
+function toonLogoVak(){const v=$('#logovak');if(!v||!S.company||!S.company.logo_path)return;
+ laadLogo().then(u=>{const w=$('#logovak');if(!w)return;w.textContent='';if(u){const i=document.createElement('img');i.src=u;i.alt='Je logo';w.appendChild(i)}else{const sp=document.createElement('span');sp.className='klein-tekst';sp.textContent='Het logo kon niet worden geladen.';w.appendChild(sp)}})}
+
 /* ---------- PDF ---------- */
 const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 const TH={klassiek:{dh:'#0f2747',dc:'#0f2747',ac:'#2e9e72'},modern:{dh:'#1f7a56',dc:'#1f7a56',ac:'#0f2747'},strak:{dh:'#2b2b2b',dc:'#2b2b2b',ac:'#2b2b2b'}};
 function maakPdf(c){
  const x=c.res,t=TH[c.ontwerp]||TH.klassiek,d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),L=18,R=192,b=c.bedrijf||{},k=c.klant||{};
- const dh=hex(t.dh),dc=hex(t.dc),ac=hex(t.ac),ink=[27,42,65];
+ const dh=hex(t.dh),dc=hex(t.dc),ac=hex(t.ac),ink=[27,42,65];let dy=0;
+ if(c.logo){try{const pr=d.getImageProperties(c.logo),mh=16,mw=60;let h=mh,w=pr.width/pr.height*h;if(w>mw){w=mw;h=pr.height/pr.width*w}d.addImage(c.logo,'PNG',L,10,w,h);dy=h+4}catch(e){dy=0}}
  const tekst=(g,vet,kl)=>{d.setFont('helvetica',vet?'bold':'normal');d.setFontSize(g);d.setTextColor(...kl)};
- tekst(16,1,dc);d.text(b.name||'',L,22);tekst(9,0,ink);
- [b.address,[b.email,b.phone].filter(Boolean).join(' | '),[b.kvk_number&&'KvK '+b.kvk_number,b.vat_number&&'Btw '+b.vat_number].filter(Boolean).join(' | ')].filter(Boolean).forEach((q,i)=>d.text(q,L,28+i*4.5));
- tekst(20,1,dc);d.text('Offerte',R,22,{align:'right'});tekst(9.5,0,ink);
- ['Nummer '+c.nummer,'Datum '+nl(c.datum),c.geldig?'Geldig tot '+nl(c.geldig):''].filter(Boolean).forEach((q,i)=>d.text(q,R,28+i*4.8,{align:'right'}));
- d.setDrawColor(...ac);d.setLineWidth(.8);d.line(L,43,R,43);
- let y=52;tekst(10,1,dc);d.text('Offerte voor',L,y);d.text('Project',110,y);tekst(9.5,0,ink);
+ tekst(16,1,dc);d.text(b.name||'',L,22+dy);tekst(9,0,ink);
+ [b.address,[b.email,b.phone].filter(Boolean).join(' | '),[b.kvk_number&&'KvK '+b.kvk_number,b.vat_number&&'Btw '+b.vat_number].filter(Boolean).join(' | ')].filter(Boolean).forEach((q,i)=>d.text(q,L,28+dy+i*4.5));
+ tekst(20,1,dc);d.text('Offerte',R,22+dy,{align:'right'});tekst(9.5,0,ink);
+ ['Nummer '+c.nummer,'Datum '+nl(c.datum),c.geldig?'Geldig tot '+nl(c.geldig):''].filter(Boolean).forEach((q,i)=>d.text(q,R,28+dy+i*4.8,{align:'right'}));
+ d.setDrawColor(...ac);d.setLineWidth(.8);d.line(L,43+dy,R,43+dy);
+ let y=52+dy;tekst(10,1,dc);d.text('Offerte voor',L,y);d.text('Project',110,y);tekst(9.5,0,ink);
  const kl=[k.company,k.name,k.address,k.email].filter(Boolean);
  kl.forEach((q,i)=>d.text(q,L,y+5+i*4.8));d.text(d.splitTextToSize(c.project||'',80),110,y+5);y+=5+kl.length*4.8+4;
  if(c.omschr){const q=d.splitTextToSize(c.omschr,R-L);d.text(q,L,y);y+=q.length*4.6+3}
@@ -921,17 +953,17 @@ function maakPdf(c){
  blok('Betalingsvoorwaarden',c.betaal);blok('Opmerkingen',c.opm);
  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);tekst(8,0,[110,120,135]);d.text((b.name||'')+' | Offerte '+c.nummer+' | Pagina '+i+' van '+n,105,290,{align:'center'})}
  d.save('offerte-'+String(c.nummer).replace(/[^\w-]/g,'_')+'.pdf')}
-function pdfEditor(){
+async function pdfEditor(){
  const l=leesEditor(),r=berekenOfferte(l.invoer);
  if(!r.ok)return toonFouten(r.fouten);toonFouten([]);
- maakPdf({bedrijf:S.company,klant:S.customers.find(k=>k.id===l.meta.customer_id),nummer:l.meta.quote_number||'-',datum:l.meta.quote_date,geldig:l.meta.valid_until,project:l.meta.project_name,omschr:l.meta.description,betaal:l.meta.payment_terms,opm:l.meta.remarks,res:r.resultaat,ontwerp:l.meta.design})}
+ const logo=await laadLogo();maakPdf({logo,bedrijf:S.company,klant:S.customers.find(k=>k.id===l.meta.customer_id),nummer:l.meta.quote_number||'-',datum:l.meta.quote_date,geldig:l.meta.valid_until,project:l.meta.project_name,omschr:l.meta.description,betaal:l.meta.payment_terms,opm:l.meta.remarks,res:r.resultaat,ontwerp:l.meta.design})}
 async function pdfLijst(id){
  const [q,l]=await Promise.all([sb.from('quotes').select('*').eq('id',id).maybeSingle(),sb.from('quote_lines').select('*').eq('quote_id',id).order('position')]);
  if(q.error||l.error||!q.data)return toast(nlFout(q.error||l.error||{message:'Offerte niet gevonden'}),'fout');
  const x=q.data,r=berekenOfferte({regels:l.data.map(z=>({type:z.line_type,omschrijving:z.description,aantal:fmtA(z.quantity_hundredths),prijsCenten:Number(z.unit_price_cents),btwCode:z.vat_code})),
   korting:x.discount_kind==='percentage'?{soort:'percentage',procent:String(x.discount_value/100).replace('.',',')}:x.discount_kind==='bedrag'?{soort:'bedrag',centen:Number(x.discount_value)}:undefined});
  if(!r.ok)return toast('Deze offerte kan niet worden omgezet naar PDF: '+r.fouten[0],'fout');
- maakPdf({bedrijf:S.company,klant:S.customers.find(k=>k.id===x.customer_id),nummer:x.quote_number,datum:x.quote_date,geldig:x.valid_until,project:x.project_name,omschr:x.description,betaal:x.payment_terms,opm:x.remarks,res:r.resultaat,ontwerp:x.design})}
+ const logo=await laadLogo();maakPdf({logo,bedrijf:S.company,klant:S.customers.find(k=>k.id===x.customer_id),nummer:x.quote_number,datum:x.quote_date,geldig:x.valid_until,project:x.project_name,omschr:x.description,betaal:x.payment_terms,opm:x.remarks,res:r.resultaat,ontwerp:x.design})}
 
 /* ---------- klanten ---------- */
 function vKlanten(){
@@ -969,9 +1001,13 @@ function vBedrijf(){
   <label>Standaard ontwerp<select name="design">${['klassiek','modern','strak'].map(o=>`<option value="${o}"${o===(c.design||'klassiek')?' selected':''}>${o[0].toUpperCase()+o.slice(1)}</option>`).join('')}</select></label></div>
   <label style="margin-top:10px">Standaard betalingsvoorwaarden<textarea name="terms" maxlength="2000">${esc(c.default_payment_terms)}</textarea></label>
   <div class="acties"><button class="p" type="submit">Opslaan</button></div></form></div>
+ <div class="card"><h2>Logo</h2>${S.company?`<p class="klein-tekst">Je logo komt linksboven op elke offerte. PNG of JPG, maximaal 1 MB. Grote afbeeldingen worden automatisch verkleind.</p>
+  <div id="logovak" class="logovak">${S.company.logo_path?'<span class="klein-tekst">Logo laden…</span>':'<span class="klein-tekst">Nog geen logo.</span>'}</div>
+  <div class="acties"><label class="knop">${S.company.logo_path?'Ander logo kiezen':'Logo kiezen'}<input type="file" id="logobestand" accept="image/png,image/jpeg" hidden></label>${S.company.logo_path?'<button class="danger" data-act="logo-weg">Logo verwijderen</button>':''}</div>`
+  :'<p class="klein-tekst">Sla eerst je bedrijfsgegevens op. Daarna kun je hier je logo toevoegen.</p>'}</div>
  <div class="card"><h2>Account</h2><p class="klein-tekst">Ingelogd als ${esc(S.user.email)}</p>
   <div class="acties"><button data-act="export">Mijn gegevens downloaden (JSON)</button></div>
-  <p class="klein-tekst">Je account verwijderen kan nog niet zelf. Dat volgt in een latere versie.</p></div>`)}
+  <p class="klein-tekst">Je account verwijderen kan nog niet zelf. Dat volgt in een latere versie.</p></div>`);toonLogoVak()}
 async function doBedrijf(f){
  const naam=f.name.value.trim();if(!naam)return meld(f,'Vul de naam van je bedrijf in.');
  const dagen=Number(f.days.value);if(!Number.isInteger(dagen)||dagen<1||dagen>365)return meld(f,'Vul een aantal dagen tussen 1 en 365 in.');
@@ -1009,11 +1045,12 @@ document.addEventListener('click',async e=>{
  if(a==='klant-annuleer'){S.klantEdit=null;return render()}
  if(a==='klant-bewerk'){S.klantEdit=id;return render()}
  if(a==='klant-verwijder')return verwijderKlant(id);
- if(a==='export')return exporteer()});
+ if(a==='export')return exporteer();
+ if(a==='logo-weg')return verwijderLogo()});
 const markeer=e=>{if(e.target.closest('#ed')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
 window.addEventListener('beforeunload',e=>{if(S.vuil&&$('#ed')){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
-document.addEventListener('change',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+document.addEventListener('change',e=>{if(e.target.id==='logobestand')return uploadLogo(e.target);markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
@@ -1021,7 +1058,7 @@ sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
  if(session&&session.user){S.linkFout='';
   const zelfde=S.user&&S.user.id===session.user.id;S.user=session.user;if(zelfde||S.recovery)return;
   await laadAlles();if(S.recovery)return;go(S.company?'overzicht':'bedrijf')}
- else{S.user=null;S.company=null;S.customers=[];S.quotes=[];S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
+ else{S.user=null;S.company=null;S.logo=null;S.customers=[];S.quotes=[];S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
 },0)});
 render();
 </script>
