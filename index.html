@@ -99,7 +99,7 @@ dialog .acties{justify-content:flex-end;margin-bottom:0}
   <button data-act="nav" data-to="klanten">Klanten</button>
   <button data-act="nav" data-to="prijslijst">Prijslijst</button>
   <button data-act="nav" data-to="bedrijf">Mijn bedrijf</button>
-  <button data-act="nav" data-to="abonnement">Abonnement</button>
+  <button data-act="nav" data-to="abonnement" id="navabo">Abonnement</button>
   <button data-act="nav" data-to="beheer" id="navbeheer" hidden>Beheer</button>
  </nav>
  <span class="sp"></span>
@@ -739,7 +739,7 @@ function nlFout(e){const m=(e&&e.message)||String(e);
  const kaart=[[/Invalid login credentials/i,'E-mailadres of wachtwoord klopt niet.'],[/Email not confirmed/i,'Je e-mailadres is nog niet bevestigd. Open de link in de e-mail die je hebt gekregen.'],
  [/already registered|already been registered/i,'Met dit e-mailadres kun je niet registreren. Probeer in te loggen.'],[/Password should be|weak_password/i,'Dit wachtwoord is te zwak. Kies een langer wachtwoord.'],
  [/rate limit|too many|over_email_send_rate_limit/i,'Te veel pogingen. Wacht even en probeer het later opnieuw.'],
- [/Kies eerst een abonnement|maximum van \d+ offertes|proefperiode is voorbij|abonnement is beëindigd|jaarcontract tot|niet beschikbaar|al opgezegd|opgezegd en kan niet/i,null],[/controleberekening/i,'De server heeft de totalen nagerekend en kwam op een ander bedrag uit. De offerte is daarom NIET definitief gemaakt en staat nog als concept. Ververs de pagina en probeer het opnieuw.'],[/zonder regels kan niet definitief/i,'Een offerte zonder regels kan niet definitief worden gemaakt.'],[/korting is hoger dan het subtotaal/i,'De korting is hoger dan het subtotaal van de offerte.'],[/quotes_user_id_quote_number|duplicate key/i,'Dit nummer bestaat al. Kies een ander nummer.'],[/foreign key/i,'Dit kan niet worden verwijderd, want er zijn nog offertes aan gekoppeld.'],
+ [/beheerdersaccount kan niet|Kies eerst een abonnement|maximum van \d+ offertes|proefperiode is voorbij|abonnement is beëindigd|jaarcontract tot|niet beschikbaar|al opgezegd|opgezegd en kan niet/i,null],[/controleberekening/i,'De server heeft de totalen nagerekend en kwam op een ander bedrag uit. De offerte is daarom NIET definitief gemaakt en staat nog als concept. Ververs de pagina en probeer het opnieuw.'],[/zonder regels kan niet definitief/i,'Een offerte zonder regels kan niet definitief worden gemaakt.'],[/korting is hoger dan het subtotaal/i,'De korting is hoger dan het subtotaal van de offerte.'],[/quotes_user_id_quote_number|duplicate key/i,'Dit nummer bestaat al. Kies een ander nummer.'],[/foreign key/i,'Dit kan niet worden verwijderd, want er zijn nog offertes aan gekoppeld.'],
  [/definitieve offerte/i,'Een definitieve offerte kan niet meer worden gewijzigd.'],[/row-level security/i,'Je hebt hier geen toegang toe.'],
  [/Failed to fetch|NetworkError|Load failed/i,'Geen verbinding met de server. Controleer je internet en probeer opnieuw.'],[/JWT|session/i,'Je sessie is verlopen. Log opnieuw in.']];
  for(const [r,t] of kaart) if(r.test(m)) return t??m;return 'Er ging iets mis. Probeer het opnieuw. ('+m.slice(0,140)+')'}
@@ -750,7 +750,7 @@ const bezig=(f,aan)=>$$('button',f).forEach(b=>{if(b.type!=='button'||b.dataset.
 function go(view,param){S.view=view;if(param!==undefined)S.param=param;render();window.scrollTo(0,0)}
 function render(){
  const ingelogd=!!S.user&&!S.recovery;
- $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#navbeheer').hidden=!S.admin;
+ $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#navbeheer').hidden=!S.admin;$('#navabo').hidden=!!S.admin;
  $$('#nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.to===(S.view==='editor'?'offertes':S.view)));
  $$('#nav button').forEach(b=>{if(b.hasAttribute('aria-current'))b.setAttribute('aria-current','page')});
  const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,abonnement:vAbonnement,bedrijf:vBedrijf}[S.view]||vLaden;v()}
@@ -761,6 +761,7 @@ function vLaden(){app('<p>Laden...</p>')}
 function vAuth(){
  if(S.linkFout&&S.authTab==='in')S.authTab='vergeten';const t=S.authTab;
  app(`<div class="auth card"><h1>${t==='in'?'Inloggen':t==='nieuw'?'Account maken':'Wachtwoord vergeten'}</h1>
+ <p class="klein-tekst" style="margin-top:-4px">Maak in een paar minuten een nette offerte met kloppende btw en een PDF in je eigen stijl. Probeer 14 dagen gratis.</p>
  ${S.linkFout?`<div class="meld fout" role="alert">${esc(S.linkFout)}</div>`:''}<div class="hint">Dit is een testomgeving. Gebruik alleen fictieve gegevens.</div>
  <div class="tabs"><button type="button" data-act="tab" data-to="in" aria-pressed="${t==='in'}">Inloggen</button><button type="button" data-act="tab" data-to="nieuw" aria-pressed="${t==='nieuw'}">Account maken</button></div>
  <form data-form="${t==='in'?'login':t==='nieuw'?'registreer':'vergeten'}" novalidate>
@@ -808,12 +809,13 @@ async function laadAlles(){
   sb.from('plans').select('*').eq('status','actief').order('price_cents_month')]);
  const f=c.error||k.error||q.error||p.error;if(f)toast(nlFout(f),'fout');
  S.company=c.data||null;S.customers=k.data||[];S.quotes=q.data||[];S.prijzen=p.data||[];S.admin=!!(ro&&ro.data&&ro.data.role==='admin');S.abo=(ab&&ab.data)||null;S.plannenKlant=(pl&&pl.data)||[]}
-const ontwerpOpties=hui=>{const o=['klassiek','modern','strak'];if((S.company&&S.company.letterhead_path)||hui==='briefpapier')o.push('briefpapier');return o.map(k=>`<option value="${k}"${k===hui?' selected':''}>${k==='briefpapier'?'Eigen briefpapier':k[0].toUpperCase()+k.slice(1)}</option>`).join('')};
+const ontwerpOpties=hui=>{const o=planMag('multiple_designs')?['klassiek','modern','strak']:['klassiek'];if(planMag('multiple_designs')&&S.company&&S.company.letterhead_path)o.push('briefpapier');return o.map(k=>`<option value="${k}"${k===hui?' selected':''}>${k==='briefpapier'?'Eigen briefpapier':k[0].toUpperCase()+k.slice(1)}</option>`).join('')};
 const TOESLAG_MAAND=250;
 const dagNl=t=>t?new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}):'';
 function deezeMaandAantal(){const nu=new Date(),m=nu.getFullYear()+'-'+String(nu.getMonth()+1).padStart(2,'0');return S.quotes.filter(q=>(q.created_at||'').startsWith(m)).length}
 function aboInfo(){
  const a=S.abo,nu=Date.now();
+ if(S.admin)return {ok:true,soort:'beheer',tekst:'Je bent beheerder: je hebt geen abonnement nodig en er is geen maximum aantal offertes.'};
  if(!a)return {ok:false,soort:'geen',tekst:'Je hebt nog geen abonnement. Kies er een en probeer OfferteSlim 14 dagen gratis.'};
  const plan=S.plannenKlant.find(p=>p.code===a.plan_code)||(S.plannen||[]).find(p=>p.code===a.plan_code)||{name:a.plan_code,max_quotes_month:null};
  const proefTot=new Date(a.trial_ends_at).getTime(),dagen=Math.max(0,Math.ceil((proefTot-nu)/864e5));
@@ -822,6 +824,8 @@ function aboInfo(){
  if(a.status==='opgezegd')return {ok:true,plan,soort:'opgezegd',tekst:`Je abonnement is opgezegd en stopt op ${dagNl(a.ends_at)}.`};
  if(a.status==='proef')return {ok:true,plan,dagen,soort:'proef',tekst:`Gratis proefperiode: nog ${dagen} ${dagen===1?'dag':'dagen'} (tot ${dagNl(a.trial_ends_at)}).`};
  return {ok:true,plan,soort:'actief',tekst:'Je abonnement is actief.'}}
+function planMag(eig){if(S.admin||!S.abo)return true;const p=S.plannenKlant.find(x=>x.code===S.abo.plan_code);return p?!!p[eig]:true}
+function slot(wat){const p=S.abo&&S.plannenKlant.find(x=>x.code===S.abo.plan_code);return `<p class="klein-tekst">Je abonnement${p?' ('+esc(p.name)+')':''} bevat geen ${wat}. <button class="link" data-act="nav" data-to="abonnement">Bekijk de abonnementen</button></p>`}
 function aboVereist(){const i=aboInfo();if(i.ok)return true;toast(i.tekst,'fout');go('abonnement');return false}
 const klantNaam=id=>{const k=S.customers.find(x=>x.id===id);return k?(k.company?k.company+' ('+k.name+')':k.name):'(onbekend)'};
 
@@ -932,7 +936,7 @@ async function bewaarConcept(){
  if(!l.meta.project_name)fouten.push('Vul een projectnaam in.');if(!l.meta.quote_date)fouten.push('Vul een offertedatum in.');
  if(!r.ok)fouten.push(...r.fouten);
  toonFouten(fouten);if(fouten.length)return null;
- const rij={...l.meta,...kortingOpslag(l),user_id:S.user.id};let id=S.editor.id;
+ const rt=r.resultaat,rij={...l.meta,...kortingOpslag(l),user_id:S.user.id,total_excl_cents:rt.totaalExclCenten,total_vat_cents:rt.totaalBtwCenten,total_incl_cents:rt.totaalInclCenten};let id=S.editor.id;
  if(id){const {error}=await sb.from('quotes').update(rij).eq('id',id);if(error)throw error}
  else{const {data,error}=await sb.from('quotes').insert(rij).select('id').single();if(error)throw error;id=data.id;S.editor.id=id}
  const d=await sb.from('quote_lines').delete().eq('quote_id',id);if(d.error)throw d.error;
@@ -1074,7 +1078,8 @@ async function opBriefpapier(inhoud,briefpapier){
  ip.forEach((p,i)=>{const pg=uit.addPage([W,H]);pg.drawPage(i===0?e1:e2,{x:0,y:0,width:W,height:H});pg.drawPage(p,{x:0,y:0,width:W,height:H})});
  uit.setTitle('Offerte');uit.setProducer('OfferteSlim AI');return uit.save()}
 async function pdfExtra(ontwerp){
- const logo=await laadLogo();
+ const logo=planMag('custom_logo')?await laadLogo():null;
+ if(!planMag('multiple_designs'))ontwerp='klassiek';
  if(ontwerp!=='briefpapier')return {logo,ontwerp};
  const bp=await laadBriefpapier();
  if(!bp){toast('Je eigen briefpapier kon niet worden geladen. De PDF is gemaakt in het ontwerp Klassiek.','fout');return {logo,ontwerp:'klassiek'}}
@@ -1167,6 +1172,13 @@ async function zegOp(){
  const {data,error}=await sb.rpc('zeg_abonnement_op');if(error)return toast(nlFout(error),'fout');
  await laadAlles();toast('Opgezegd. Je abonnement stopt op '+dagNl(S.abo&&S.abo.ends_at)+'.');render()}
 
+async function verwijderAccount(){
+ if(!await bevestig('Je account en ALLE gegevens worden definitief verwijderd: bedrijf, klanten, offertes (ook definitieve), prijslijst, logo en briefpapier. Dit kan niet ongedaan worden gemaakt. Download eerst je gegevens als je ze wilt bewaren.',{kop:'Account verwijderen?',ja:'Ja, verder',nee:'Annuleren'}))return;
+ if(!await bevestig('Laatste controle: weet je zeker dat je account '+S.user.email+' wilt verwijderen?',{kop:'Echt verwijderen?',ja:'Ja, verwijder mijn account',nee:'Nee, toch niet'}))return;
+ const c=S.company;if(c){if(c.logo_path)await sb.storage.from('logos').remove([c.logo_path]);if(c.letterhead_path)await sb.storage.from('briefpapier').remove([c.letterhead_path])}
+ const {error}=await sb.rpc('verwijder_mijn_account');if(error)return toast(nlFout(error),'fout');
+ await sb.auth.signOut();toast('Je account en al je gegevens zijn verwijderd.')}
+
 /* ---------- beheer ---------- */
 const datumTijd=t=>t?new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'-';
 async function vBeheer(){
@@ -1179,8 +1191,8 @@ async function vBeheer(){
  app(`<h1>Beheer</h1><p class="klein-tekst">Je ziet hier alleen tellingen en accountgegevens. Klanten en de inhoud van offertes van gebruikers zijn bewust niet zichtbaar (privacy).</p>
  <div class="tegels"><div class="tegel"><b>${esc(x.gebruikers)}</b><span>Gebruikers (${esc(x.gebruikers_deze_maand)} nieuw deze maand)</span></div><div class="tegel"><b>${esc(x.bevestigd)}</b><span>E-mail bevestigd</span></div>
  <div class="tegel"><b>${esc(x.met_bedrijf)}</b><span>Met bedrijfsprofiel</span></div><div class="tegel"><b>${esc(x.offertes)}</b><span>Offertes (${esc(x.definitief)} definitief, ${esc(x.offertes_deze_maand)} deze maand)</span></div></div>
- <div class="card"><h2>Gebruikers</h2><div class="tw"><table><thead><tr><th>E-mail</th><th>Bedrijf</th><th>Aangemaakt</th><th>Laatst ingelogd</th><th>Bevestigd</th><th class="r">Offertes</th></tr></thead><tbody>
- ${g.map(u=>`<tr><td>${esc(u.email)}${u.is_beheerder?' <span class="badge def">beheerder</span>':''}</td><td>${esc(u.bedrijf||'-')}</td><td>${esc(datumTijd(u.aangemaakt))}</td><td>${esc(datumTijd(u.laatst_ingelogd))}</td><td>${u.bevestigd?'Ja':'Nee'}</td><td class="r">${esc(u.offertes)}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="card"><h2>Gebruikers</h2><div class="tw"><table><thead><tr><th>E-mail</th><th>Bedrijf</th><th>Aangemaakt</th><th>Laatst ingelogd</th><th>Bevestigd</th><th class="r">Offertes</th><th>Abonnement</th></tr></thead><tbody>
+ ${g.map(u=>`<tr><td>${esc(u.email)}${u.is_beheerder?' <span class="badge def">beheerder</span>':''}</td><td>${esc(u.bedrijf||'-')}</td><td>${esc(datumTijd(u.aangemaakt))}</td><td>${esc(datumTijd(u.laatst_ingelogd))}</td><td>${u.bevestigd?'Ja':'Nee'}</td><td class="r">${esc(u.offertes)}</td><td>${u.is_beheerder?'n.v.t.':u.abonnement?esc(u.abonnement)+' ('+(u.contract==='jaar'?'jaar':'maand')+', '+esc(u.abonnement_status==='proef'?'proef tot '+dagNl(u.proef_tot):u.abonnement_status)+')':'geen'}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="card"><h2>Abonnementen</h2><p class="klein-tekst">Status "concept" is nog niet zichtbaar voor gebruikers. Betalen kan pas na het koppelen van Stripe (later).</p>
  ${S.plannen.map(p=>`<form data-form="plan" data-code="${esc(p.code)}" novalidate class="planrij"><div class="g">
   <label>Naam<input name="name" maxlength="60" value="${esc(p.name)}"></label>
@@ -1234,11 +1246,11 @@ function vBedrijf(){
   <label>Standaard ontwerp<select name="design">${ontwerpOpties(c.design||'klassiek')}</select></label></div>
   <label style="margin-top:10px">Standaard betalingsvoorwaarden<textarea name="terms" maxlength="2000">${esc(c.default_payment_terms)}</textarea></label>
   <div class="acties"><button class="p" type="submit">Opslaan</button></div></form></div>
- <div class="card"><h2>Logo</h2>${S.company?`<p class="klein-tekst">Je logo komt linksboven op elke offerte. PNG of JPG, maximaal 1 MB. Grote afbeeldingen worden automatisch verkleind.</p>
+ <div class="card"><h2>Logo</h2>${S.company&&!planMag('custom_logo')?slot('eigen logo op je offertes'):S.company?`<p class="klein-tekst">Je logo komt linksboven op elke offerte. PNG of JPG, maximaal 1 MB. Grote afbeeldingen worden automatisch verkleind.</p>
   <div id="logovak" class="logovak">${S.company.logo_path?'<span class="klein-tekst">Logo laden…</span>':'<span class="klein-tekst">Nog geen logo.</span>'}</div>
   <div class="acties"><label class="knop">${S.company.logo_path?'Ander logo kiezen':'Logo kiezen'}<input type="file" id="logobestand" accept="image/png,image/jpeg" hidden></label>${S.company.logo_path?'<button class="danger" data-act="logo-weg">Logo verwijderen</button>':''}</div>`
   :'<p class="klein-tekst">Sla eerst je bedrijfsgegevens op. Daarna kun je hier je logo toevoegen.</p>'}</div>
- <div class="card"><h2>Eigen briefpapier</h2>${S.company?`<p class="klein-tekst">Heb je al een eigen offerte- of briefpapierontwerp met je logo, kleuren en gegevens? Upload het als PDF (A4 staand, maximaal 2 MB). Wij zetten de offerte erop: regels, prijzen en totalen. Heeft je PDF 2 pagina's, dan gebruiken we pagina 2 als vervolgpapier.</p>
+ <div class="card"><h2>Eigen briefpapier</h2>${S.company&&!planMag('multiple_designs')?slot('eigen briefpapier en extra ontwerpen'):S.company?`<p class="klein-tekst">Heb je al een eigen offerte- of briefpapierontwerp met je logo, kleuren en gegevens? Upload het als PDF (A4 staand, maximaal 2 MB). Wij zetten de offerte erop: regels, prijzen en totalen. Heeft je PDF 2 pagina's, dan gebruiken we pagina 2 als vervolgpapier.</p>
   ${S.company.letterhead_path?`<p><b>✓ Briefpapier opgeslagen.</b> Kies bij "Standaard ontwerp" hierboven of in een offerte voor <b>Eigen briefpapier</b>.</p>
   <form data-form="marges" novalidate><div class="g"><label>Ruimte bovenaan vrijhouden (mm)<input name="boven" type="number" min="10" max="150" value="${esc(S.company.letterhead_top_mm||45)}"></label>
   <label>Ruimte onderaan vrijhouden (mm)<input name="onder" type="number" min="10" max="120" value="${esc(S.company.letterhead_bottom_mm||30)}"></label></div>
@@ -1248,7 +1260,7 @@ function vBedrijf(){
   :'<p class="klein-tekst">Sla eerst je bedrijfsgegevens op. Daarna kun je hier je eigen briefpapier toevoegen.</p>'}</div>
  <div class="card"><h2>Account</h2><p class="klein-tekst">Ingelogd als ${esc(S.user.email)}</p>
   <div class="acties"><button data-act="export">Mijn gegevens downloaden (JSON)</button></div>
-  <p class="klein-tekst">Je account verwijderen kan nog niet zelf. Dat volgt in een latere versie.</p></div>`);toonLogoVak()}
+  ${S.admin?'<p class="klein-tekst">Dit is een beheerdersaccount en kan niet zelf worden verwijderd.</p>':'<div class="acties"><button class="danger" data-act="account-weg">Account verwijderen</button></div><p class="klein-tekst">Hiermee verwijder je je account en al je gegevens: bedrijf, klanten, offertes, prijslijst, logo en briefpapier. Download eerst je gegevens als je ze wilt bewaren.</p>'}</div>`);toonLogoVak()}
 async function doBedrijf(f){
  const naam=f.name.value.trim();if(!naam)return meld(f,'Vul de naam van je bedrijf in.');
  const dagen=Number(f.days.value);if(!Number.isInteger(dagen)||dagen<1||dagen>365)return meld(f,'Vul een aantal dagen tussen 1 en 365 in.');
@@ -1292,6 +1304,7 @@ document.addEventListener('click',async e=>{
  if(a==='bp-weg')return verwijderBriefpapier();
  if(a==='abo-kies')return kiesAbonnement(id);
  if(a==='abo-opzeggen')return zegOp();
+ if(a==='account-weg')return verwijderAccount();
  if(a==='bp-voorbeeld')return voorbeeldBriefpapier();
  if(a==='prijs-nieuw'){S.prijsEdit='nieuw';return render()}
  if(a==='prijs-annuleer'){S.prijsEdit=null;return render()}
