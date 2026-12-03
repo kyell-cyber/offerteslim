@@ -55,6 +55,11 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .badge{display:inline-block;border-radius:10px;padding:1px 10px;font-size:.78rem;border:1px solid var(--line)}
 .badge.def{background:var(--okbg);color:var(--okink);border-color:var(--green)}
 .badge.con{background:var(--warn);color:var(--warnink)}
+.hint.ok{background:var(--okbg);color:var(--okink)}
+.plannen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:12px 0}
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}.plan.gekozen{border:2px solid var(--green)}
+.plan .prijs{font-size:1.6rem;font-weight:700;color:var(--navy)}.plan ul{margin:4px 0 8px;padding-left:18px}.plan button{margin-top:auto}
+.keuze{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.keuze input[type=radio]{width:auto;flex:0 0 auto;margin:3px 0 0}.keuze label{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;flex:1 1 240px;background:var(--panel)}
 .hint{background:var(--warn);color:var(--warnink);border-radius:8px;padding:8px 12px;font-size:.9rem;margin-bottom:12px}
 .meld{border-radius:8px;padding:8px 12px;margin:10px 0;font-size:.92rem}
 .meld.fout{background:var(--err);color:var(--errink)}.meld.ok{background:var(--okbg);color:var(--okink)}
@@ -92,6 +97,7 @@ dialog .acties{justify-content:flex-end;margin-bottom:0}
   <button data-act="nav" data-to="klanten">Klanten</button>
   <button data-act="nav" data-to="prijslijst">Prijslijst</button>
   <button data-act="nav" data-to="bedrijf">Mijn bedrijf</button>
+  <button data-act="nav" data-to="abonnement">Abonnement</button>
   <button data-act="nav" data-to="beheer" id="navbeheer" hidden>Beheer</button>
  </nav>
  <span class="sp"></span>
@@ -731,10 +737,10 @@ function nlFout(e){const m=(e&&e.message)||String(e);
  const kaart=[[/Invalid login credentials/i,'E-mailadres of wachtwoord klopt niet.'],[/Email not confirmed/i,'Je e-mailadres is nog niet bevestigd. Open de link in de e-mail die je hebt gekregen.'],
  [/already registered|already been registered/i,'Met dit e-mailadres kun je niet registreren. Probeer in te loggen.'],[/Password should be|weak_password/i,'Dit wachtwoord is te zwak. Kies een langer wachtwoord.'],
  [/rate limit|too many|over_email_send_rate_limit/i,'Te veel pogingen. Wacht even en probeer het later opnieuw.'],
- [/controleberekening/i,'De server heeft de totalen nagerekend en kwam op een ander bedrag uit. De offerte is daarom NIET definitief gemaakt en staat nog als concept. Ververs de pagina en probeer het opnieuw.'],[/zonder regels kan niet definitief/i,'Een offerte zonder regels kan niet definitief worden gemaakt.'],[/korting is hoger dan het subtotaal/i,'De korting is hoger dan het subtotaal van de offerte.'],[/quotes_user_id_quote_number|duplicate key/i,'Dit nummer bestaat al. Kies een ander nummer.'],[/foreign key/i,'Dit kan niet worden verwijderd, want er zijn nog offertes aan gekoppeld.'],
+ [/Kies eerst een abonnement|maximum van \d+ offertes|proefperiode is voorbij|abonnement is beëindigd|jaarcontract tot|niet beschikbaar|al opgezegd|opgezegd en kan niet/i,null],[/controleberekening/i,'De server heeft de totalen nagerekend en kwam op een ander bedrag uit. De offerte is daarom NIET definitief gemaakt en staat nog als concept. Ververs de pagina en probeer het opnieuw.'],[/zonder regels kan niet definitief/i,'Een offerte zonder regels kan niet definitief worden gemaakt.'],[/korting is hoger dan het subtotaal/i,'De korting is hoger dan het subtotaal van de offerte.'],[/quotes_user_id_quote_number|duplicate key/i,'Dit nummer bestaat al. Kies een ander nummer.'],[/foreign key/i,'Dit kan niet worden verwijderd, want er zijn nog offertes aan gekoppeld.'],
  [/definitieve offerte/i,'Een definitieve offerte kan niet meer worden gewijzigd.'],[/row-level security/i,'Je hebt hier geen toegang toe.'],
  [/Failed to fetch|NetworkError|Load failed/i,'Geen verbinding met de server. Controleer je internet en probeer opnieuw.'],[/JWT|session/i,'Je sessie is verlopen. Log opnieuw in.']];
- for(const [r,t] of kaart) if(r.test(m)) return t;return 'Er ging iets mis. Probeer het opnieuw. ('+m.slice(0,140)+')'}
+ for(const [r,t] of kaart) if(r.test(m)) return t??m;return 'Er ging iets mis. Probeer het opnieuw. ('+m.slice(0,140)+')'}
 const meld=(f,txt,soort='fout')=>{let m=$('.meld',f);if(!m){m=document.createElement('div');m.setAttribute('role','alert');f.prepend(m)}m.className='meld '+soort;m.textContent=txt};
 const bezig=(f,aan)=>$$('button',f).forEach(b=>{if(b.type!=='button'||b.dataset.act)b.disabled=aan});
 
@@ -745,7 +751,7 @@ function render(){
  $('#nav').hidden=!ingelogd;$('#uit').hidden=!S.user;$('#navbeheer').hidden=!S.admin;
  $$('#nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.to===(S.view==='editor'?'offertes':S.view)));
  $$('#nav button').forEach(b=>{if(b.hasAttribute('aria-current'))b.setAttribute('aria-current','page')});
- const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,bedrijf:vBedrijf}[S.view]||vLaden;v()}
+ const v={laden:vLaden,auth:vAuth,herstel:vHerstel,overzicht:vOverzicht,offertes:vOffertes,editor:vEditor,klanten:vKlanten,prijslijst:vPrijslijst,beheer:vBeheer,abonnement:vAbonnement,bedrijf:vBedrijf}[S.view]||vLaden;v()}
 const app=h=>{$('#app').innerHTML=h};
 function vLaden(){app('<p>Laden...</p>')}
 
@@ -790,22 +796,39 @@ async function doNieuwWw(f){const pw=f.password.value;if(pw.length<10)return mel
 
 /* ---------- gegevens laden ---------- */
 async function laadAlles(){
- const [c,k,q,p,ro]=await Promise.all([
+ const [c,k,q,p,ro,ab,pl]=await Promise.all([
   sb.from('companies').select('*').eq('user_id',S.user.id).maybeSingle(),
   sb.from('customers').select('*').order('name'),
   sb.from('quotes').select('id,quote_number,quote_date,project_name,status,total_incl_cents,customer_id,created_at').order('created_at',{ascending:false}),
   sb.from('price_items').select('*').order('description'),
-  sb.from('user_roles').select('role').eq('user_id',S.user.id).maybeSingle()]);
+  sb.from('user_roles').select('role').eq('user_id',S.user.id).maybeSingle(),
+  sb.from('subscriptions').select('*').eq('user_id',S.user.id).maybeSingle(),
+  sb.from('plans').select('*').eq('status','actief').order('price_cents_month')]);
  const f=c.error||k.error||q.error||p.error;if(f)toast(nlFout(f),'fout');
- S.company=c.data||null;S.customers=k.data||[];S.quotes=q.data||[];S.prijzen=p.data||[];S.admin=!!(ro&&ro.data&&ro.data.role==='admin')}
+ S.company=c.data||null;S.customers=k.data||[];S.quotes=q.data||[];S.prijzen=p.data||[];S.admin=!!(ro&&ro.data&&ro.data.role==='admin');S.abo=(ab&&ab.data)||null;S.plannenKlant=(pl&&pl.data)||[]}
 const ontwerpOpties=hui=>{const o=['klassiek','modern','strak'];if((S.company&&S.company.letterhead_path)||hui==='briefpapier')o.push('briefpapier');return o.map(k=>`<option value="${k}"${k===hui?' selected':''}>${k==='briefpapier'?'Eigen briefpapier':k[0].toUpperCase()+k.slice(1)}</option>`).join('')};
+const TOESLAG_MAAND=250;
+const dagNl=t=>t?new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}):'';
+function deezeMaandAantal(){const nu=new Date(),m=nu.getFullYear()+'-'+String(nu.getMonth()+1).padStart(2,'0');return S.quotes.filter(q=>(q.created_at||'').startsWith(m)).length}
+function aboInfo(){
+ const a=S.abo,nu=Date.now();
+ if(!a)return {ok:false,soort:'geen',tekst:'Je hebt nog geen abonnement. Kies er een en probeer OfferteSlim 14 dagen gratis.'};
+ const plan=S.plannenKlant.find(p=>p.code===a.plan_code)||(S.plannen||[]).find(p=>p.code===a.plan_code)||{name:a.plan_code,max_quotes_month:null};
+ const proefTot=new Date(a.trial_ends_at).getTime(),dagen=Math.max(0,Math.ceil((proefTot-nu)/864e5));
+ if(a.status==='opgezegd'&&new Date(a.ends_at).getTime()<=nu)return {ok:false,plan,soort:'einde',tekst:'Je abonnement is beëindigd.'};
+ if(a.status!=='actief'&&nu>=proefTot)return {ok:false,plan,soort:'proefvoorbij',tekst:'Je proefperiode is voorbij. Betalen kan binnenkort in de app.'};
+ if(a.status==='opgezegd')return {ok:true,plan,soort:'opgezegd',tekst:`Je abonnement is opgezegd en stopt op ${dagNl(a.ends_at)}.`};
+ if(a.status==='proef')return {ok:true,plan,dagen,soort:'proef',tekst:`Gratis proefperiode: nog ${dagen} ${dagen===1?'dag':'dagen'} (tot ${dagNl(a.trial_ends_at)}).`};
+ return {ok:true,plan,soort:'actief',tekst:'Je abonnement is actief.'}}
+function aboVereist(){const i=aboInfo();if(i.ok)return true;toast(i.tekst,'fout');go('abonnement');return false}
 const klantNaam=id=>{const k=S.customers.find(x=>x.id===id);return k?(k.company?k.company+' ('+k.name+')':k.name):'(onbekend)'};
 
 /* ---------- overzicht ---------- */
 function vOverzicht(){
  const nu=new Date(),maand=nu.getFullYear()+'-'+String(nu.getMonth()+1).padStart(2,'0');
  const con=S.quotes.filter(q=>q.status==='concept').length,def=S.quotes.length-con,dezeMaand=S.quotes.filter(q=>(q.created_at||'').startsWith(maand)).length;
- app(`<h1>Overzicht</h1>
+ const ai=aboInfo();
+ app(`<h1>Overzicht</h1>${ai.ok?`<div class="hint ok">${esc(ai.tekst)}${ai.plan&&ai.plan.max_quotes_month!=null?` Offertes deze maand: ${deezeMaandAantal()} van ${esc(ai.plan.max_quotes_month)}.`:''} <button class="link" data-act="nav" data-to="abonnement">Abonnement bekijken</button></div>`:`<div class="hint">${esc(ai.tekst)} <button class="link" data-act="nav" data-to="abonnement">Abonnement kiezen</button></div>`}
  <div class="tegels"><div class="tegel"><b>${S.quotes.length}</b><span>Offertes in totaal</span></div><div class="tegel"><b>${con}</b><span>Concept</span></div>
  <div class="tegel"><b>${def}</b><span>Definitief</span></div><div class="tegel"><b>${dezeMaand}</b><span>Gemaakt deze maand</span></div></div>
  <div class="acties"><button class="p" data-act="nieuwe-offerte">Nieuwe offerte</button></div>
@@ -825,6 +848,7 @@ function volgendNummer(){const jaar=new Date().getFullYear(),bestaand=new Set(S.
  do{s=jaar+'-'+String(n++).padStart(3,'0')}while(bestaand.has(s));return s}
 function nieuweOfferte(){
  if(!S.company){toast('Vul eerst je bedrijfsgegevens in.','fout');return go('bedrijf')}
+ if(!aboVereist())return;
  if(!S.customers.length){S.klantEdit='nieuw';S.naKlantOfferte=true;go('klanten');toast('Voeg eerst de klant toe voor wie de offerte is. Daarna ga je meteen verder met je offerte.');return}
  const d=vandaag();
  S.editor={id:null,status:'concept',customer_id:S.customers[0].id,quote_number:volgendNummer(),quote_date:d,valid_until:plusDagen(d,S.company.default_validity_days||30),project_name:'',description:'',
@@ -833,6 +857,7 @@ function nieuweOfferte(){
  go('editor')}
 async function kopieerOfferte(id){
  if(!S.company){toast('Vul eerst je bedrijfsgegevens in.','fout');return go('bedrijf')}
+ if(!aboVereist())return;
  const [q,l]=await Promise.all([sb.from('quotes').select('*').eq('id',id).maybeSingle(),sb.from('quote_lines').select('*').eq('quote_id',id).order('position')]);
  if(q.error||l.error||!q.data)return toast(nlFout(q.error||l.error||{message:'Offerte niet gevonden'}),'fout');
  const x=q.data,d=vandaag();
@@ -1099,6 +1124,47 @@ async function verwijderPrijs(id){
  const {error}=await sb.from('price_items').delete().eq('id',id);if(error)return toast(nlFout(error),'fout');
  await laadAlles();toast('Prijsregel verwijderd.');render()}
 
+/* ---------- abonnement ---------- */
+function vAbonnement(){
+ const a=S.abo,ai=aboInfo(),bw=S.aboBilling||(a?a.billing:'jaar'),na=a&&Date.now()>=new Date(a.trial_ends_at).getTime();
+ const prijs=p=>p.price_cents_month+(bw==='maand'?TOESLAG_MAAND:0);
+ app(`<h1>Abonnement</h1>
+ <div class="hint${ai.ok?' ok':''}">${esc(ai.tekst)}</div>
+ ${a?`<div class="card"><h2>Jouw abonnement</h2><div class="tw"><table><tbody>
+  <tr><td>Abonnement</td><td><b>${esc(ai.plan?ai.plan.name:a.plan_code)}</b></td></tr>
+  <tr><td>Contract</td><td>${a.billing==='jaar'?'Jaarcontract':'Maandelijks opzegbaar'}</td></tr>
+  <tr><td>Prijs per maand</td><td>${esc(formatEuro(a.price_cents_month))} excl. btw${a.status==='proef'?' (pas na de proefperiode)':''}</td></tr>
+  <tr><td>Proefperiode tot</td><td>${esc(dagNl(a.trial_ends_at))}</td></tr>
+  ${a.billing==='jaar'?`<tr><td>Contract loopt tot</td><td>${esc(dagNl(a.commitment_ends_at))}, daarna steeds een jaar verlengd tenzij je opzegt</td></tr>`:''}
+  ${a.status==='opgezegd'?`<tr><td>Opgezegd per</td><td>${esc(dagNl(a.ends_at))}</td></tr>`:''}
+  <tr><td>Offertes deze maand</td><td>${deezeMaandAantal()}${ai.plan&&ai.plan.max_quotes_month!=null?' van '+esc(ai.plan.max_quotes_month):''}</td></tr></tbody></table></div>
+  ${a.status!=='opgezegd'?'<div class="acties"><button class="danger" data-act="abo-opzeggen">Abonnement opzeggen</button></div>':''}</div>`:''}
+ <div class="card"><h2>${a?'Abonnement wijzigen':'Kies je abonnement'}</h2>
+  ${!S.plannenKlant.length?'<p class="klein-tekst">Er zijn op dit moment geen abonnementen beschikbaar. Probeer het later opnieuw.</p>':`
+  <p class="klein-tekst">${a?(na?(a.billing==='jaar'?'Je hebt een jaarcontract: tot het einde van je contractjaar kun je alleen overstappen naar een groter abonnement.':'Je kunt op elk moment wisselen.'):'Tijdens je proefperiode kun je vrij wisselen. Je proefperiode begint niet opnieuw.'):'Je begint met <b>14 dagen gratis</b>. Je hoeft nu niets te betalen.'}</p>
+  <div class="keuze" role="radiogroup" aria-label="Soort contract">
+   <label><input type="radio" name="bw" value="jaar"${bw==='jaar'?' checked':''}><span><b>Jaarcontract</b><br><span class="klein-tekst">Laagste prijs. Je zit 12 maanden vast; daarna wordt het steeds met een jaar verlengd tenzij je opzegt.</span></span></label>
+   <label><input type="radio" name="bw" value="maand"${bw==='maand'?' checked':''}><span><b>Maandelijks opzegbaar</b><br><span class="klein-tekst">€ 2,50 per maand extra. Je kunt elke maand opzeggen.</span></span></label></div>
+  <div class="plannen">${S.plannenKlant.map(p=>{const hui=a&&a.plan_code===p.code&&a.billing===bw;return `<div class="plan${a&&a.plan_code===p.code?' gekozen':''}"><h3 style="margin:0">${esc(p.name)}</h3>
+   <div><span class="prijs">${esc(formatEuro(prijs(p)))}</span> <span class="klein-tekst">per maand excl. btw</span></div>
+   <ul><li>Tot ${esc(p.max_quotes_month)} offertes per maand</li><li>${p.custom_logo?'Eigen logo op je offertes':'Zonder eigen logo'}</li><li>${p.multiple_designs?'Alle ontwerpen, ook eigen briefpapier':'Eén standaardontwerp'}</li></ul>
+   ${hui?'<button disabled>Huidig abonnement</button>':`<button class="p" data-act="abo-kies" data-id="${esc(p.code)}">${a?'Kies '+esc(p.name):'Start 14 dagen gratis'}</button>`}</div>`}).join('')}</div>
+  <p class="klein-tekst">Alle prijzen zijn exclusief btw. Betalen gebeurt pas na de proefperiode; die mogelijkheid komt binnenkort in de app.</p>`}</div>`)}
+async function kiesAbonnement(code){
+ const bw=($('input[name=bw]:checked')||{}).value||'jaar',p=S.plannenKlant.find(x=>x.code===code);if(!p)return;
+ const pr=formatEuro(p.price_cents_month+(bw==='maand'?TOESLAG_MAAND:0)),na=S.abo&&Date.now()>=new Date(S.abo.trial_ends_at).getTime();
+ const tekst=S.abo?`Je stapt over naar ${p.name} (${bw==='jaar'?'jaarcontract':'maandelijks opzegbaar'}) voor ${pr} per maand excl. btw${na?'':', na je proefperiode'}.`
+  :`Je start 14 dagen gratis met ${p.name}. Daarna kost het ${pr} per maand excl. btw, ${bw==='jaar'?'met een jaarcontract (12 maanden vast)':'maandelijks opzegbaar'}. Tijdens de proef kun je kosteloos opzeggen.`;
+ if(!await bevestig(tekst,{kop:S.abo?'Abonnement wijzigen?':'Proefperiode starten?',ja:S.abo?'Ja, wijzigen':'Ja, start gratis proef'}))return;
+ const {error}=await sb.rpc('kies_abonnement',{p_plan:code,p_billing:bw});if(error)return toast(nlFout(error),'fout');
+ S.aboBilling=null;await laadAlles();toast(S.abo&&S.abo.status==='proef'?'Gelukt! Je proefperiode loopt tot '+dagNl(S.abo.trial_ends_at)+'.':'Abonnement gewijzigd.');render()}
+async function zegOp(){
+ const a=S.abo;if(!a)return;const nu=Date.now(),proef=nu<new Date(a.trial_ends_at).getTime();
+ const uitleg=proef?`Je proefperiode stopt op ${dagNl(a.trial_ends_at)}. Er worden geen kosten in rekening gebracht.`:a.billing==='jaar'?'Je hebt een jaarcontract. Je abonnement loopt door tot het einde van je contractjaar en stopt daarna.':'Je abonnement stopt aan het einde van de lopende maand.';
+ if(!await bevestig(uitleg+' Je bestaande offertes blijven bewaard en kun je downloaden.',{kop:'Abonnement opzeggen?',ja:'Ja, opzeggen',nee:'Nee, behouden'}))return;
+ const {data,error}=await sb.rpc('zeg_abonnement_op');if(error)return toast(nlFout(error),'fout');
+ await laadAlles();toast('Opgezegd. Je abonnement stopt op '+dagNl(S.abo&&S.abo.ends_at)+'.');render()}
+
 /* ---------- beheer ---------- */
 const datumTijd=t=>t?new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'-';
 async function vBeheer(){
@@ -1222,6 +1288,8 @@ document.addEventListener('click',async e=>{
  if(a==='logo-weg')return verwijderLogo();
  if(a==='kopieer')return kopieerOfferte(id);
  if(a==='bp-weg')return verwijderBriefpapier();
+ if(a==='abo-kies')return kiesAbonnement(id);
+ if(a==='abo-opzeggen')return zegOp();
  if(a==='bp-voorbeeld')return voorbeeldBriefpapier();
  if(a==='prijs-nieuw'){S.prijsEdit='nieuw';return render()}
  if(a==='prijs-annuleer'){S.prijsEdit=null;return render()}
@@ -1230,7 +1298,7 @@ document.addEventListener('click',async e=>{
 const markeer=e=>{if(e.target.closest('#ed')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
 window.addEventListener('beforeunload',e=>{if(S.vuil&&$('#ed')){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
-document.addEventListener('change',e=>{if(e.target.id==='logobestand')return uploadLogo(e.target);if(e.target.id==='bpbestand')return uploadBriefpapier(e.target);if(e.target.id==='uitprijslijst')return voegPrijsToe(e.target);markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+document.addEventListener('change',e=>{if(e.target.name==='bw'&&S.view==='abonnement'){S.aboBilling=e.target.value;return render()}if(e.target.id==='logobestand')return uploadLogo(e.target);if(e.target.id==='bpbestand')return uploadBriefpapier(e.target);if(e.target.id==='uitprijslijst')return voegPrijsToe(e.target);markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
@@ -1238,7 +1306,7 @@ sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
  if(session&&session.user){S.linkFout='';
   const zelfde=S.user&&S.user.id===session.user.id;S.user=session.user;if(zelfde||S.recovery)return;
   await laadAlles();if(S.recovery)return;go(S.company?'overzicht':'bedrijf')}
- else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.admin=false;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
+ else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.admin=false;S.abo=null;S.plannenKlant=[];S.aboBilling=null;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
 },0)});
 render();
 </script>
