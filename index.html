@@ -651,6 +651,8 @@ const REGEL_TYPES = ['arbeid', 'materiaal', 'voorrijkosten', 'overig'];
 const MAX_REGELS = 500;
 const MAX_PRIJS_CENTEN = 1_000_000_000n;   // € 10 miljoen per eenheid
 const MAX_AANTAL_HONDERDSTEN = 100_000_000n; // 1.000.000,00 eenheden
+const MAX_VEILIG = BigInt(Number.MAX_SAFE_INTEGER); // grootste getal dat JavaScript exact kan opslaan
+const isBtwCode = (c) => typeof c === 'string' && Object.hasOwn(BTW_TARIEVEN, c);
 
 // Deelt teller door noemer en rondt een halve cent naar boven af (alleen positieve getallen).
 function deelAfgerond(teller, noemer) {
@@ -675,7 +677,7 @@ function euroNaarCenten(tekst) {
   // "1.234,56" (punten als duizendtalscheiding) wordt "1234,56"
   if (typeof t === 'string' && /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) t = t.replace(/\./g, '');
   const h = leesHonderdsten(t);
-  return h === null ? null : Number(h);
+  return h === null || h > MAX_VEILIG ? null : Number(h);
 }
 
 // 123456 wordt "€ 1.234,56"
@@ -731,8 +733,9 @@ function berekenOfferte(invoer) {
     if (aantal === null || aantal > MAX_AANTAL_HONDERDSTEN) fouten.push(`${nr}: het aantal ontbreekt of is ongeldig (maximaal 2 decimalen).`);
     const prijsOk = Number.isSafeInteger(r?.prijsCenten) && r.prijsCenten >= 0 && BigInt(r.prijsCenten) <= MAX_PRIJS_CENTEN;
     if (!prijsOk) fouten.push(`${nr}: de prijs ontbreekt of is ongeldig.`);
-    if (!Object.hasOwn(BTW_TARIEVEN, r?.btwCode)) fouten.push(`${nr}: kies een btw-tarief. Dit wordt nooit automatisch ingevuld.`);
-    if (aantal !== null && prijsOk && Object.hasOwn(BTW_TARIEVEN, r?.btwCode)) {
+    if (!isBtwCode(r?.btwCode)) fouten.push(`${nr}: kies een btw-tarief. Dit wordt nooit automatisch ingevuld.`);
+    const omschrijvingOk = typeof r?.omschrijving === 'string' && r.omschrijving.trim() !== '';
+    if (aantal !== null && aantal <= MAX_AANTAL_HONDERDSTEN && prijsOk && omschrijvingOk && isBtwCode(r?.btwCode) && REGEL_TYPES.includes(r?.type)) {
       regels.push({
         type: r.type,
         omschrijving: r.omschrijving.trim(),
@@ -791,6 +794,10 @@ function berekenOfferte(invoer) {
   }
 
   const totaalExcl = subtotaal - korting;
+  // Groter dan 2^53 kan JavaScript niet exact opslaan: liever een fout dan een afgerond bedrag.
+  if (totaalExcl + totaalBtw > MAX_VEILIG || subtotaal > MAX_VEILIG) {
+    return { ok: false, fouten: ['Deze offerte is te groot om exact te berekenen. Splits hem op in kleinere offertes.'] };
+  }
   const n = Number;
   return {
     ok: true,
