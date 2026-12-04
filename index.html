@@ -1405,7 +1405,8 @@ function toonSs(s){
   <div class="acties"><button class="p" data-act="ss-klanten-opslaan">Gekozen klanten opslaan</button><button data-act="ss-weg" data-id="klanten">Weggooien</button></div>`;return}
  if(s==='ontwerp'){
   const h=d.huisstijl;if(!h){u.innerHTML='<div class="hint">De AI kon hier geen ontwerp van maken. Beschrijf iets anders wat je wilt, bijvoorbeeld kleuren of een sfeer.</div>';return}
-  u.innerHTML=`<h3>Voorstel van de AI</h3>${huisstijlStalen(h)}${d.toelichting?`<p class="klein-tekst">${esc(d.toelichting)}</p>`:''}
+  const e=eigenHuisstijl(),bewaardTekst=(!h.koptekst&&e.koptekst)||(!h.voettekst&&e.voettekst);
+  u.innerHTML=`<h3>Voorstel van de AI</h3>${huisstijlStalen(metEigenTeksten(h))}${bewaardTekst?'<p class="klein-tekst">Je eigen kop- en voettekst blijven staan.</p>':''}${d.toelichting?`<p class="klein-tekst">${esc(d.toelichting)}</p>`:''}
   <div class="acties"><button class="p" data-act="hs-ai-gebruik">Gebruik dit ontwerp</button><button data-act="hs-voorbeeld-ai">Voorbeeld-PDF</button><button data-act="hs-ai-aanpassen">Zelf aanpassen</button><button data-act="ss-weg" data-id="ontwerp">Weggooien</button></div>`}}
 async function ssPrijsOpslaan(knop){
  const v=S.ss.prijslijst,rijen=$$('#ss-uit-prijslijst tbody tr').filter(tr=>$('.ss-kies',tr).checked);
@@ -1438,12 +1439,17 @@ function leesbaar(h){h=String(h||'').toLowerCase();if(!/^#[0-9a-f]{6}$/.test(h))
 function huisstijlStalen(h){return `<div class="stalen"><span class="staal"><i style="background:${esc(h.primair)}"></i>Hoofdkleur ${esc(h.primair)}</span><span class="staal"><i style="background:${esc(h.accent)}"></i>Accent ${esc(h.accent)}</span>
  <span class="staal">Lettertype: ${esc((LETTERTYPEN[h.lettertype]||h.lettertype).split(' (')[0])}</span><span class="staal">Basis: ${esc(h.basis)}</span></div>
  ${h.koptekst?`<p class="klein-tekst">Koptekst: “${esc(h.koptekst)}”</p>`:''}${h.voettekst?`<p class="klein-tekst">Voettekst: “${esc(h.voettekst)}”</p>`:''}`}
+// Wat de ondernemer zelf in het huisstijlformulier heeft getypt (ook als het nog niet is opgeslagen), zodat niets verloren gaat.
+function hsKladje(f){return {primair:f.primair.value.toLowerCase(),accent:f.accent.value.toLowerCase(),lettertype:f.lettertype.value,basis:f.basis.value,koptekst:f.koptekst.value.trim().slice(0,80),voettekst:f.voettekst.value.trim().slice(0,200)}}
+function eigenHuisstijl(){return S.hsKladje||(S.company&&S.company.huisstijl)||{}}
+// Een AI-ontwerp neemt kleuren, lettertype en basis over, maar laat je eigen kop- en voettekst staan (tenzij de AI er een geeft die je zelf noemde).
+function metEigenTeksten(ai){const e=eigenHuisstijl(),h={...ai};['koptekst','voettekst'].forEach(k=>{if(!h[k]&&e[k])h[k]=e[k];if(!h[k])delete h[k]});return h}
 function huisstijlKaart(){
  if(!S.company)return '<div class="card"><h2>Eigen huisstijl</h2><p class="klein-tekst">Sla eerst je bedrijfsgegevens op. Daarna kun je hier je eigen kleuren en lettertype kiezen.</p></div>';
  if(!planMag('multiple_designs'))return `<div class="card"><h2>Eigen huisstijl</h2>${slot('eigen huisstijl en extra ontwerpen')}</div>`;
- const h=S.huisstijlConcept?{...HS_STANDAARD,...S.huisstijlConcept}:{...HS_STANDAARD,...(S.company.huisstijl||{})},bewaard=!!S.company.huisstijl;
+ const h=S.huisstijlConcept?{...HS_STANDAARD,...S.huisstijlConcept}:{...HS_STANDAARD,...eigenHuisstijl()},bewaard=!!S.company.huisstijl;
  return `<div class="card" id="huisstijl"><h2>Eigen huisstijl</h2><p class="klein-tekst">Kies je eigen kleuren en lettertype voor je offertes${S.aiFuncties?', of laat de AI een ontwerp voorstellen':''}. Te lichte kleuren maken we automatisch iets donkerder, zodat de tekst goed leesbaar blijft.</p>
- ${S.huisstijlConcept?'<div class="hint ok">Dit is het voorstel van de AI. Pas het aan als je wilt en klik op Opslaan. <button type="button" class="link" data-act="hs-concept-weg">Voorstel weggooien</button></div>':''}
+ ${S.huisstijlConcept?'<div class="hint ok">Dit is het voorstel van de AI; je eigen kop- en voettekst zijn blijven staan. Pas het aan als je wilt en klik op Opslaan. <button type="button" class="link" data-act="hs-concept-weg">Voorstel weggooien</button></div>':S.hsKladje?'<div class="hint" role="status">Je wijzigingen hieronder zijn nog niet opgeslagen. Klik op Huisstijl opslaan om ze te bewaren.</div>':''}
  <form data-form="huisstijl" novalidate><div class="g">
   <label>Hoofdkleur (koppen, tabelkop)<input type="color" name="primair" value="${esc(h.primair)}"></label><label>Accentkleur (lijnen)<input type="color" name="accent" value="${esc(h.accent)}"></label>
   <label>Lettertype<select name="lettertype">${Object.entries(LETTERTYPEN).map(([k,t])=>`<option value="${k}"${k===h.lettertype?' selected':''}>${t}</option>`).join('')}</select></label>
@@ -1451,7 +1457,7 @@ function huisstijlKaart(){
   <label>Koptekst (optioneel, max. 80 tekens)<input name="koptekst" maxlength="80" value="${esc(h.koptekst)}" placeholder="Bijvoorbeeld een korte slogan"></label>
   <label>Voettekst (optioneel, max. 200 tekens)<input name="voettekst" maxlength="200" value="${esc(h.voettekst)}"></label></div>
   <label style="display:inline-flex;align-items:center;margin-top:8px"><input type="checkbox" name="standaard"${S.company.design==='eigen'||!bewaard?' checked':''}>Gebruik als standaardontwerp voor nieuwe offertes</label>
-  <div class="acties"><button class="p" type="submit">Huisstijl opslaan</button><button type="button" data-act="hs-voorbeeld-form">Voorbeeld-PDF</button>${S.aiFuncties?'<button type="button" data-act="nav" data-to="snelstart">Ontwerp met AI</button>':''}${bewaard?'<button type="button" class="danger" data-act="hs-weg">Huisstijl verwijderen</button>':''}</div></form></div>`}
+  <div class="acties"><button class="p" type="submit">Huisstijl opslaan</button><button type="button" data-act="hs-voorbeeld-form">Voorbeeld-PDF</button>${S.aiFuncties?'<button type="button" data-act="hs-naar-ai">Ontwerp met AI</button>':''}${bewaard?'<button type="button" class="danger" data-act="hs-weg">Huisstijl verwijderen</button>':''}</div></form></div>`}
 function leesHuisstijlForm(f){
  const h={primair:leesbaar(f.primair.value),accent:/^#[0-9a-f]{6}$/i.test(f.accent.value)?f.accent.value.toLowerCase():null,lettertype:f.lettertype.value,basis:f.basis.value};
  const kop=f.koptekst.value.trim().slice(0,80),voet=f.voettekst.value.trim().slice(0,200);if(kop)h.koptekst=kop;if(voet)h.voettekst=voet;
@@ -1460,13 +1466,13 @@ async function doHuisstijl(f){
  const h=leesHuisstijlForm(f);if(!h)return meld(f,'Kies geldige kleuren, een lettertype en een basis.');
  const donkerder=h.primair!==f.primair.value.toLowerCase();
  bezig(f,true);const {error}=await sb.from('companies').update({huisstijl:h,...(f.standaard.checked?{design:'eigen'}:{})}).eq('user_id',S.user.id);bezig(f,false);
- if(error)return meld(f,nlFout(error));S.huisstijlConcept=null;await laadAlles();
+ if(error)return meld(f,nlFout(error));S.huisstijlConcept=null;S.hsKladje=null;await laadAlles();
  toast('Huisstijl opgeslagen.'+(donkerder?' De hoofdkleur is iets donkerder gemaakt, zodat de tekst goed leesbaar is.':'')+(f.standaard.checked?' Nieuwe offertes krijgen je eigen huisstijl.':''));render()}
 async function verwijderHuisstijl(){
  if(!await bevestig('Je eigen huisstijl wordt verwijderd. Offertes met het ontwerp "Eigen huisstijl" krijgen dan het ontwerp Klassiek.',{kop:'Huisstijl verwijderen?',ja:'Ja, verwijderen'}))return;
  const upd={huisstijl:null};if(S.company.design==='eigen')upd.design='klassiek';
  const {error}=await sb.from('companies').update(upd).eq('user_id',S.user.id);if(error)return toast(nlFout(error),'fout');
- S.huisstijlConcept=null;await laadAlles();toast('Huisstijl verwijderd.');render()}
+ S.huisstijlConcept=null;S.hsKladje=null;await laadAlles();toast('Huisstijl verwijderd.');render()}
 async function huisstijlVoorbeeld(h){
  if(!h)return toast('Kies eerst geldige kleuren.','fout');
  const r=berekenOfferte({regels:[{type:'arbeid',omschrijving:'Voorbeeldregel arbeid',aantal:'8',prijsCenten:4500,btwCode:'hoog'},{type:'materiaal',omschrijving:'Voorbeeldregel materiaal',aantal:'3',prijsCenten:2995,btwCode:'hoog'}]});
@@ -1489,11 +1495,11 @@ async function logoKleuren(){
   const k='#'+[r,gg,b].map(v=>(v&0xf0).toString(16).padStart(2,'0')).join('');tel[k]=(tel[k]||0)+1}
   res(Object.entries(tel).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]))}catch(e){res([])}};img.onerror=()=>res([]);img.src=url})}
 async function hsAiGebruik(knop){
- const h=S.ss.ontwerp&&S.ss.ontwerp.data&&S.ss.ontwerp.data.huisstijl;if(!h)return;
+ const ai=S.ss.ontwerp&&S.ss.ontwerp.data&&S.ss.ontwerp.data.huisstijl;if(!ai)return;const h=metEigenTeksten(ai);
  if(!planMag('multiple_designs'))return toast('Een eigen huisstijl zit niet in je abonnement.','fout');
  if(!await bevestig('Je offertes krijgen voortaan deze huisstijl (je kunt dit later altijd aanpassen in Mijn bedrijf).',{kop:'Dit ontwerp gebruiken?',ja:'Ja, gebruiken'}))return;
  if(knop)knop.disabled=true;const {error}=await sb.from('companies').update({huisstijl:h,design:'eigen'}).eq('user_id',S.user.id);if(knop)knop.disabled=false;if(error)return toast(nlFout(error),'fout');
- S.ss.ontwerp=null;await laadAlles();toast('Je nieuwe huisstijl is opgeslagen en ingesteld als standaardontwerp.');render()}
+ S.ss.ontwerp=null;S.hsKladje=null;await laadAlles();toast('Je nieuwe huisstijl is opgeslagen en ingesteld als standaardontwerp.');render()}
 
 /* hulpvragen: doorgestuurde vragen en de antwoorden van OfferteSlim */
 function hulpvragenKaart(){
@@ -1835,7 +1841,7 @@ async function doBedrijf(f){
  const rij={user_id:S.user.id,name:naam,address:leeg(f.address.value),email:leeg(f.email.value),phone:leeg(f.phone.value),kvk_number:leeg(f.kvk_number.value),vat_number:leeg(f.vat_number.value),default_validity_days:dagen,design:f.design.value,default_payment_terms:leeg(f.terms.value)};
  bezig(f,true);const {error}=await sb.from('companies').upsert(rij,{onConflict:'user_id'});bezig(f,false);
  if(error)return meld(f,nlFout(error));
- const eerste=!S.company;S.bedrijfVoorstel=null;await laadAlles();toast('Bedrijfsgegevens opgeslagen.');if(eerste)go('overzicht');else render()}
+ const eerste=!S.company;S.bedrijfVoorstel=null;S.bedrijfVuil=false;await laadAlles();toast('Bedrijfsgegevens opgeslagen.');if(eerste)go('overzicht');else render()}
 async function exporteer(){
  const [c,k,q,l]=await Promise.all([sb.from('companies').select('*'),sb.from('customers').select('*'),sb.from('quotes').select('*'),sb.from('quote_lines').select('*')]);
  const f=c.error||k.error||q.error||l.error;if(f)return toast(nlFout(f),'fout');
@@ -1850,6 +1856,8 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
  if(S.vuil&&$('#ed')&&['nav','uitloggen','open','nieuwe-offerte','kopieer','importeer-offerte'].includes(a)){if(!await bevestig('Je hebt wijzigingen in deze offerte die nog niet zijn opgeslagen.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
+ if(S.bedrijfVuil&&$('form[data-form="bedrijf"]')&&['nav','uitloggen','hs-naar-ai','chat-ga','chat-nieuwe-offerte'].includes(a)){if(!await bevestig('Je hebt bedrijfsgegevens ingevuld die nog niet zijn opgeslagen. Klik op Blijven en daarna op Opslaan om ze te bewaren.',{kop:'Niet opgeslagen',ja:'Weggaan zonder opslaan',nee:'Blijven'}))return}
+ if(['nav','uitloggen','hs-naar-ai','chat-ga','chat-nieuwe-offerte'].includes(a))S.bedrijfVuil=false;
  if(['nav','uitloggen','open','nieuwe-offerte','kopieer','importeer-offerte'].includes(a))S.vuil=false;
  if(a==='tab'){S.linkFout='';S.authTab=b.dataset.to;return render()}
  if(a==='nav'){S.klantEdit=null;S.prijsEdit=null;S.naKlantOfferte=false;return go(b.dataset.to)}
@@ -1904,8 +1912,9 @@ document.addEventListener('click',async e=>{
  if(a==='ss-klanten-opslaan')return ssKlantenOpslaan(b);
  if(a==='ss-ontwerp')return ssOntwerp();
  if(a==='hs-ai-gebruik')return hsAiGebruik(b);
- if(a==='hs-voorbeeld-ai')return huisstijlVoorbeeld(S.ss.ontwerp&&S.ss.ontwerp.data&&S.ss.ontwerp.data.huisstijl);
- if(a==='hs-ai-aanpassen'){S.huisstijlConcept=S.ss.ontwerp.data.huisstijl;go('bedrijf');const el=$('#huisstijl');if(el)el.scrollIntoView();return}
+ if(a==='hs-voorbeeld-ai'){const ai=S.ss.ontwerp&&S.ss.ontwerp.data&&S.ss.ontwerp.data.huisstijl;return huisstijlVoorbeeld(ai&&metEigenTeksten(ai))}
+ if(a==='hs-naar-ai'){const f=$('[data-form="huisstijl"]');if(f)S.hsKladje=hsKladje(f);return go('snelstart')}
+ if(a==='hs-ai-aanpassen'){S.huisstijlConcept=metEigenTeksten(S.ss.ontwerp.data.huisstijl);go('bedrijf');const el=$('#huisstijl');if(el)el.scrollIntoView();return}
  if(a==='hs-voorbeeld-form')return huisstijlVoorbeeld(leesHuisstijlForm(b.closest('form')));
  if(a==='hs-weg')return verwijderHuisstijl();
  if(a==='bedrijf-voorstel-weg'){S.bedrijfVoorstel=null;return render()}
@@ -1916,7 +1925,7 @@ document.addEventListener('click',async e=>{
 const markeer=e=>{if(e.target.closest('#ed')&&!e.target.closest('#aibox')&&e.target.id!=='gecheckt'&&!e.target.closest('fieldset[disabled]'))S.vuil=true};
 window.addEventListener('beforeunload',e=>{if(S.vuil&&$('#ed')){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('dialog[open]'))return;if(document.body.classList.contains('menu-open')){menuDicht();$('#menuknop').focus();return}if(!$('#chat').hidden)chatDicht()});
-document.addEventListener('input',e=>{if(e.target.id==='aitekst')return;if(e.target.classList)e.target.classList.remove('invullen');markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
+document.addEventListener('input',e=>{if(e.target.id==='aitekst')return;{const hf=e.target.closest&&e.target.closest('[data-form="huisstijl"]');if(hf)S.hsKladje=hsKladje(hf);if(e.target.closest&&e.target.closest('form[data-form="bedrijf"]'))S.bedrijfVuil=true}if(e.target.classList)e.target.classList.remove('invullen');markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 document.addEventListener('change',e=>{if(e.target.name==='bw'&&S.view==='abonnement'){S.aboBilling=e.target.value;return render()}if(e.target.id==='logobestand')return uploadLogo(e.target);if(e.target.id==='bpbestand')return uploadBriefpapier(e.target);if(e.target.id==='uitprijslijst')return voegPrijsToe(e.target);if(e.target.id==='aibestand')return aiImport(e.target);if(e.target.classList&&e.target.classList.contains('ss-bestand'))return ssBestand(e.target);if(e.target.classList&&e.target.classList.contains('aikies'))return;markeer(e);if(e.target.closest('#ed'))toonTotalen();if(e.target.id==='gecheckt')$('#defbtn').disabled=!e.target.checked});
 
 /* ---------- start ---------- */
@@ -1926,7 +1935,7 @@ sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
  if(session&&session.user){S.linkFout='';
   const zelfde=S.user&&S.user.id===session.user.id;S.user=session.user;if(zelfde||S.recovery)return;
   await laadAlles();if(S.recovery)return;go(S.company?'overzicht':'bedrijf')}
- else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.admin=false;S.abo=null;S.plannenKlant=[];S.aboBilling=null;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.ss=null;S.bedrijfVoorstel=null;S.huisstijlConcept=null;S.aiStand=null;S.aiFuncties=false;S.hulpvragen=[];S.aiChat=undefined;S.plannen=null;S.aiGemeld=false;S.chatGesch=[];S.laatsteVraag=null;$('#chatlog').innerHTML='';$('#chatkop').textContent='Hulpassistent';S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
+ else{S.user=null;S.company=null;S.logo=null;S.bp=null;S.admin=false;S.abo=null;S.plannenKlant=[];S.aboBilling=null;S.customers=[];S.quotes=[];S.prijzen=[];S.prijsEdit=null;S.editor=null;S.recovery=false;S.ss=null;S.bedrijfVoorstel=null;S.huisstijlConcept=null;S.hsKladje=null;S.bedrijfVuil=false;S.aiStand=null;S.aiFuncties=false;S.hulpvragen=[];S.aiChat=undefined;S.plannen=null;S.aiGemeld=false;S.chatGesch=[];S.laatsteVraag=null;$('#chatlog').innerHTML='';$('#chatkop').textContent='Hulpassistent';S.recoveryKlaar=true;S.klantEdit=null;go('auth')}
 },0)});
 if(PUBLIEK){S.view='publiek';document.body.classList.add('publiek')}
 render();
