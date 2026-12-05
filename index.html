@@ -1312,77 +1312,119 @@ async function opBriefpapier(inhoud,briefpapier){
  ip.forEach((p,i)=>{const pg=uit.addPage([W,H]);pg.drawPage(i===0?e1:e2,{x:0,y:0,width:W,height:H});pg.drawPage(p,{x:0,y:0,width:W,height:H})});
  uit.setTitle('Offerte');uit.setProducer('OfferteSlim AI');return uit.save()}
 /* ---------- Mijn eigen offerte (nagemaakt met AI): de opmaak van de eigen offerte van de ondernemer, met de bedragen van de rekenmotor ----------
-   1. pdf.js leest van pagina 1 elk stukje tekst met plek, grootte en lettertype.
+   1. pdf.js leest van elke pagina (maximaal 4) elk stukje tekst met plek, grootte en lettertype.
    2. De AI wijst aan welke stukjes wisselen per offerte (klant, nummer, datum, regels, totalen); de nacontrole houdt alleen geldige nummers over.
-   3. De app maakt een schone achtergrond: pagina 1 als afbeelding waarin de oude klantgegevens, regels en bedragen echt zijn weggehaald.
+   3. De app maakt schone achtergronden: elke pagina als afbeelding waarin de oude klantgegevens, regels en bedragen echt zijn weggehaald.
    4. Bij elke offerte zet de app de nieuwe gegevens op precies die plekken, in dezelfde grootte en (zo dicht mogelijk) hetzelfde lettertype.
+      De regels lopen door over de pagina's zoals in het origineel; pagina's na de tabel (bijv. voorwaarden) komen er ongewijzigd achter.
       Alle bedragen komen uit de rekenmotor, nooit van de AI. */
 const SJ_VELDEN={offertenummer:'Offertenummer',datum:'Datum',geldig_tot:'Geldig tot',klant:'Klantgegevens',project:'Project',omschrijving:'Omschrijving van het werk'};
 const SJ_KOLOMMEN={omschrijving:'Omschrijving',aantal:'Aantal',prijs:'Prijs',btw:'Btw',bedrag:'Bedrag'};
+const SJ_MAX_PAGINAS=4;
 let pdfjsKlaar=null;
 function pdfjsLaden(){if(!pdfjsKlaar){window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([$('#pdfjs-worker').textContent],{type:'text/javascript'}));pdfjsKlaar=window.pdfjsLib}return pdfjsKlaar}
 function sjFont(naam,fam){const n=(naam+' '+fam).toLowerCase(),vet=/bold|black|heavy|semibold|demi/.test(n);const soort=/courier|mono/.test(n)?'courier':(/times|serif|georgia|garamond|cambria|minion/.test(n)&&!/sans/.test(n))?'times':'helvetica';return soort+(vet?'-vet':'')}
 async function leesPdfTekst(bytes){
- const doc=await pdfjsLaden().getDocument({data:bytes.slice(0),isEvalSupported:false}).promise,p=await doc.getPage(1),vp=p.getViewport({scale:1});
- // Alleen gewone, staande pagina's: bij gedraaide pagina's of een verschoven paginarand kunnen we niet garanderen dat oude gegevens precies worden weggehaald.
- if((p.rotate||0)%360!==0||Math.abs(p.view[0])>0.5||Math.abs(p.view[1])>0.5)throw new Error('sj:gedraaid');
- try{await p.getOperatorList()}catch(e){}
- const tc=await p.getTextContent(),items=[];
- for(const it of tc.items){const t=String(it.str||'').replace(/\s+/g,' ');if(!t.trim())continue;const [a,b,c2,d2,e,f]=it.transform,s=Math.hypot(c2,d2)||Math.hypot(a,b)||10;
-  let naam='';try{const fo=p.commonObjs.get(it.fontName);naam=(fo&&fo.name)||''}catch(x){}
-  if(Math.abs(b)>0.01||Math.abs(c2)>0.01)throw new Error('sj:gedraaid');
-  if(items.length>=600)throw new Error('sj:teveel');
-  items.push({i:items.length,t:t.slice(0,200),x:+e.toFixed(1),y:+f.toFixed(1),w:+(it.width||t.length*s*.5).toFixed(1),s:+s.toFixed(1),f:sjFont(naam,(tc.styles[it.fontName]||{}).fontFamily||'')});
-}
- return {doc,page:p,pagina:{w:+vp.width.toFixed(1),h:+vp.height.toFixed(1),n:doc.numPages},items}}
+ const doc=await pdfjsLaden().getDocument({data:bytes.slice(0),isEvalSupported:false}).promise;
+ if(doc.numPages>SJ_MAX_PAGINAS)throw new Error('sj:paginas');
+ const pages=[],items=[];let W=0,H=0;
+ for(let n=1;n<=doc.numPages;n++){
+  const p=await doc.getPage(n),vp=p.getViewport({scale:1});
+  // Alleen gewone, staande pagina's van dezelfde maat: anders kunnen we niet garanderen dat oude gegevens precies worden weggehaald.
+  if((p.rotate||0)%360!==0||Math.abs(p.view[0])>0.5||Math.abs(p.view[1])>0.5)throw new Error('sj:gedraaid');
+  if(n===1){W=vp.width;H=vp.height}else if(Math.abs(vp.width-W)>1||Math.abs(vp.height-H)>1)throw new Error('sj:maat');
+  try{await p.getOperatorList()}catch(e){}
+  const tc=await p.getTextContent();
+  for(const it of tc.items){const t=String(it.str||'').replace(/\s+/g,' ');if(!t.trim())continue;const [a,b,c2,d2,e,f]=it.transform,s=Math.hypot(c2,d2)||Math.hypot(a,b)||10;
+   let naam='';try{const fo=p.commonObjs.get(it.fontName);naam=(fo&&fo.name)||''}catch(x){}
+   if(Math.abs(b)>0.01||Math.abs(c2)>0.01)throw new Error('sj:gedraaid');
+   if(items.length>=600)throw new Error('sj:teveel');
+   items.push({i:items.length,p:n-1,t:t.slice(0,200),x:+e.toFixed(1),y:+f.toFixed(1),w:+(it.width||t.length*s*.5).toFixed(1),s:+s.toFixed(1),f:sjFont(naam,(tc.styles[it.fontName]||{}).fontFamily||'')})}
+  pages.push(p)}
+ return {doc,pages,pagina:{w:+W.toFixed(1),h:+H.toFixed(1),n:doc.numPages},items}}
 const sjMediaan=a=>{const b=a.filter(Number.isFinite).sort((p,q)=>p-q);return b.length?b[b.length>>1]:null};
 const sjVaakst=a=>{const t={};a.forEach(v=>t[v]=(t[v]||0)+1);return Object.keys(t).sort((p,q)=>t[q]-t[p])[0]||'helvetica'};
-const sjVak=it=>({x0:it.x-1,x1:it.x+it.w+1,y0:it.y-it.s*.3,y1:it.y+it.s*.95});
-const sjSamen=l=>l.length?{x0:Math.min(...l.map(i=>sjVak(i).x0)),x1:Math.max(...l.map(i=>sjVak(i).x1)),y0:Math.min(...l.map(i=>sjVak(i).y0)),y1:Math.max(...l.map(i=>sjVak(i).y1))}:null;
-// Van de AI-aanwijzing naar opmaak: alleen plek, grootte en lettertype (geen oude teksten, behalve een label vóór een dubbele punt).
+const sjVak=it=>({p:it.p,x0:it.x-1,x1:it.x+it.w+1,y0:it.y-it.s*.3,y1:it.y+it.s*.95});
+const sjSamen=l=>l.length?{p:l[0].p,x0:Math.min(...l.map(i=>sjVak(i).x0)),x1:Math.max(...l.map(i=>sjVak(i).x1)),y0:Math.min(...l.map(i=>sjVak(i).y0)),y1:Math.max(...l.map(i=>sjVak(i).y1))}:null;
+const sjEuro=t=>/^\s*€\s*$/.test(t),sjGeld=t=>/^\s*(€\s*)?-?[\d.]+,(\d{2}|-{1,2})\s*$/.test(t)||/^\s*€\s*-?[\d.,]+\s*$/.test(t);
+// Regelafstand: de meest voorkomende afstand tussen opeenvolgende regels tekst.
+const sjRegelafstand=(l,s)=>{const ys=[...new Set(l.map(i=>Math.round(i.y)))].sort((p,q)=>q-p),d=ys.slice(1).map((y,n)=>ys[n]-y).filter(v=>v>s*.6&&v<s*3);if(!d.length)return s*1.2;const t={};d.forEach(v=>t[v]=(t[v]||0)+1);return +Object.keys(t).sort((p,q)=>t[q]-t[p]||p-q)[0]};
+// Van de AI-aanwijzing naar opmaak: alleen plek, grootte en lettertype (geen oude teksten, behalve vaste labels en de plaatsnaam bij de datum).
 function maakSjabloon(lees,ai){
  const it=lees.items,pak=ids=>[...new Set(Array.isArray(ids)?ids:[])].filter(i=>Number.isInteger(i)&&it[i]).map(i=>it[i]);
- const geo=l=>({x:Math.min(...l.map(i=>i.x)),y:Math.max(...l.map(i=>i.y)),r:Math.max(...l.map(i=>i.x+i.w)),s:sjMediaan(l.map(i=>i.s)),f:sjVaakst(l.map(i=>i.f)),
-  regels:l.length,pitch:l.length>1?(Math.max(...l.map(i=>i.y))-Math.min(...l.map(i=>i.y)))/(new Set(l.map(i=>Math.round(i.y))).size-1||1):null});
+ const geo=l=>({p:l[0].p,x:Math.min(...l.map(i=>i.x)),y:Math.max(...l.map(i=>i.y)),r:Math.max(...l.map(i=>i.x+i.w)),s:sjMediaan(l.map(i=>i.s)),f:sjVaakst(l.map(i=>i.f)),
+  regels:new Set(l.map(i=>Math.round(i.y))).size,pitch:l.length>1?(Math.max(...l.map(i=>i.y))-Math.min(...l.map(i=>i.y)))/(new Set(l.map(i=>Math.round(i.y))).size-1||1):null});
  const velden={};
- for(const k of Object.keys(SJ_VELDEN)){const l=pak(ai.velden&&ai.velden[k]);if(!l.length)continue;const g=geo(l);
+ for(const k of Object.keys(SJ_VELDEN)){const l=pak(ai.velden&&ai.velden[k]);if(!l.length)continue;const p0=l[0].p,lp=l.filter(i=>i.p===p0),g=geo(lp);
   // Alleen een bekend label (zonder cijfers) blijft staan, zodat er nooit oude klant- of offertegegevens in de opmaak terechtkomen.
-  const m=l.length===1&&/^(.{1,30}?:\s*)\S/.exec(l[0].t);if(m&&!/\d/.test(m[1])&&/^(offerte\s*(nummer|nr\.?)?|nummer|nr\.?|datum|offertedatum|geldig(\s+tot)?|vervaldatum|project|betreft|onderwerp|referentie|kenmerk|aan|klant|t\.a\.v\.?)\s*:$/i.test(m[1].trim()))g.label=m[1];
-  if((k==='datum'||k==='geldig_tot')&&/\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/.test(l.map(i=>i.t).join(' '))){const z=/\d{1,2}([-/.])\d{1,2}\1(\d{2,4})/.exec(l.map(i=>i.t).join(' '));g.datum={teken:z[1],jaar:z[2].length}}
+  const m=lp.length===1&&/^(.{1,30}?:\s*)\S/.exec(lp[0].t);if(m&&!/\d/.test(m[1])&&/^(offerte\s*(nummer|nr\.?)?|nummer|nr\.?|datum|offertedatum|geldig(\s+tot)?|vervaldatum|project|betreft|onderwerp|referentie|kenmerk|aan|klant|t\.a\.v\.?)\s*:$/i.test(m[1].trim()))g.label=m[1];
+  const alles=lp.map(i=>i.t).join(' ');
+  if((k==='datum'||k==='geldig_tot')&&/\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/.test(alles)){const z=/\d{1,2}([-/.])\d{1,2}\1(\d{2,4})/.exec(alles);g.datum={teken:z[1],jaar:z[2].length};
+   // Plaatsnaam van het eigen bedrijf vóór de datum ("Sittard, 08-05-2026") blijft staan.
+   const pl=lp.length===1&&/^([A-Za-zÀ-ÿ' .-]{2,40},\s*)\d/.exec(lp[0].t);if(pl&&!g.label)g.label=pl[1]}
   velden[k]=g}
  const rijen=(ai.tabel&&Array.isArray(ai.tabel.rijen)?ai.tabel.rijen:[]).slice(0,60).map(pak).filter(r=>r.length);
- const alleRij=rijen.flat(),kop=pak(ai.tabel&&ai.tabel.kop);
+ const alleRij=rijen.flat(),kop=pak(ai.tabel&&ai.tabel.kop),tl=pak(ai.totalen);
+ const tekstRij=alleRij.filter(i=>!sjEuro(i.t)&&!sjGeld(i.t)&&!/^\s*:\s*$/.test(i.t));
+ // Kolommen: plek en uitlijning uit de stukjes van de oude regels (een kopje is niet nodig).
  const kolommen={};
  for(const k of Object.keys(SJ_KOLOMMEN)){const h=ai.tabel&&ai.tabel.kolommen&&ai.tabel.kolommen[k];if(!Number.isInteger(h)||!it[h])continue;const hk=it[h];
-  const buren=alleRij.filter(i=>i.x+i.w>hk.x-25&&i.x<hk.x+hk.w+25);
+  if(k==='omschrijving'){kolommen[k]={uit:'links',x:hk.x};continue}
+  const buren=alleRij.filter(i=>!sjEuro(i.t)&&i.x+i.w>hk.x-25&&i.x<hk.x+hk.w+25);
   const links=sjMediaan(buren.map(i=>i.x)),rechts=sjMediaan(buren.map(i=>i.x+i.w));
   const spreidL=buren.length?Math.max(...buren.map(i=>i.x))-Math.min(...buren.map(i=>i.x)):0,spreidR=buren.length?Math.max(...buren.map(i=>i.x+i.w))-Math.min(...buren.map(i=>i.x+i.w)):0;
-  kolommen[k]=buren.length>1&&spreidR<spreidL?{uit:'rechts',x:rechts}:k==='omschrijving'||!buren.length?{uit:'links',x:links??hk.x}:{uit:spreidR<=spreidL?'rechts':'links',x:spreidR<=spreidL?rechts:links}}
- const basislijnen=rijen.map(r=>Math.max(...r.map(i=>i.y))).sort((p,q)=>q-p);
- const kopY=kop.length?Math.min(...kop.map(i=>i.y)):(Object.values(ai.tabel&&ai.tabel.kolommen||{}).filter(h=>Number.isInteger(h)&&it[h]).map(h=>it[h].y)[0]);
- const tabel=(kolommen.omschrijving||kolommen.bedrag)&&(basislijnen.length||Number.isFinite(kopY))?{kolommen,eerste:basislijnen.length?basislijnen[0]:kopY-14,
-  pitch:basislijnen.length>1?sjMediaan(basislijnen.slice(1).map((y,n)=>basislijnen[n]-y)):(sjMediaan(alleRij.map(i=>i.s))||9)*1.8,
-  s:sjMediaan(alleRij.map(i=>i.s))||sjMediaan(kop.map(i=>i.s))||9,f:sjVaakst(alleRij.map(i=>i.f).filter(f=>!/vet/.test(f)).concat(['helvetica'])),
-  x0:Math.min(...[...kop,...alleRij].map(i=>i.x))-1,x1:Math.max(...[...kop,...alleRij].map(i=>i.x+i.w))+1,oud:sjSamen(alleRij)}:null;
- const tl=pak(ai.totalen);
- const woorden=tl.filter(i=>!/\d/.test(i.t)&&i.t.trim().length<=40).sort((p,q)=>q.y-p.y).map(i=>i.t.trim().replace(/:$/,''));
- const labels={sub:woorden.find(w=>/sub/i.test(w))||null,totaal:[...woorden].reverse().find(w=>/totaal|te betalen|total/i.test(w)&&!/sub|excl/i.test(w))||null,btwKort:tl.some(i=>/btw|vat/i.test(i.t))&&!tl.some(i=>/over/i.test(i.t))};
- const totalen=tl.length?{x:Math.min(...tl.map(i=>i.x)),r:Math.max(...tl.map(i=>i.x+i.w)),y:Math.max(...tl.map(i=>i.y)),s:sjMediaan(tl.map(i=>i.s)),f:sjVaakst(tl.map(i=>i.f).filter(f=>!/vet/.test(f)).concat(['helvetica'])),
-  labels,pitch:(()=>{const ys=[...new Set(tl.map(i=>Math.round(i.y)))].sort((p,q)=>q-p);return ys.length>1?sjMediaan(ys.slice(1).map((y,n)=>ys[n]-y)):sjMediaan(tl.map(i=>i.s))*1.6})(),oud:sjSamen(tl)}:null;
- const wis=[...Object.keys(SJ_VELDEN).map(k=>sjSamen(pak(ai.velden&&ai.velden[k]))).filter(Boolean),...Object.keys(SJ_VELDEN).flatMap(k=>pak(ai.velden&&ai.velden[k])),...alleRij,...tl,...pak(ai.weg)].map(sjVak);
- if(tabel&&tabel.oud)wis.push(tabel.oud);if(totalen&&totalen.oud)wis.push(totalen.oud);
- return {versie:1,pagina:lees.pagina,velden,tabel,totalen,wis,gevonden:{velden:Object.keys(velden),kolommen:Object.keys(kolommen),rijen:rijen.length,totalen:tl.length>0}}}
-// Schone achtergrond: pagina 1 als afbeelding (200 dpi) waarin alle wisselende tekst echt is weggehaald.
+  const g=!buren.length?{uit:'links',x:hk.x}:spreidR<=spreidL?{uit:'rechts',x:rechts}:{uit:'links',x:links};
+  // Losse €-tekens vóór de bedragen (zoals "€      933,06"): die zetten we op dezelfde plek terug.
+  const eu=alleRij.filter(i=>sjEuro(i.t)&&i.x<(g.uit==='rechts'?g.x:g.x+60)&&i.x>(g.uit==='rechts'?g.x:g.x)-140);if(eu.length>=2)g.euro=sjMediaan(eu.map(i=>i.x));
+  kolommen[k]=g}
+ const s=sjMediaan(tekstRij.map(i=>i.s))||sjMediaan(alleRij.map(i=>i.s))||sjMediaan(kop.map(i=>i.s))||10;
+ const regel=sjRegelafstand(alleRij,s);
+ // Bedrag op de eerste of de laatste regel van een omschrijving van meerdere regels?
+ let op={eerste:0,laatste:0};rijen.forEach(r=>{const ys=r.map(i=>i.y),g=r.filter(i=>sjGeld(i.t));if(new Set(ys.map(Math.round)).size<2||!g.length)return;const gy=g[0].y;if(Math.abs(gy-Math.min(...ys))<1)op.laatste++;else if(Math.abs(gy-Math.max(...ys))<1)op.eerste++});
+ // Per pagina het stuk waar regels (en totalen) staan; daar lopen de nieuwe regels doorheen.
+ const pg=[...new Set([...alleRij,...tl].map(i=>i.p))].sort((a,b)=>a-b);
+ const paginas=pg.filter(p=>alleRij.some(i=>i.p===p)||tl.some(i=>i.p===p)).map(p=>{const r=alleRij.filter(i=>i.p===p),t=tl.filter(i=>i.p===p),k=kop.filter(i=>i.p===p),alle=[...r,...t];
+  const tr=tekstRij.filter(i=>i.p===p),xs={};tr.forEach(i=>{const x=Math.round(i.x);xs[x]=(xs[x]||0)+1});const omsX=Object.keys(xs).length?+Object.keys(xs).sort((a,b)=>xs[b]-xs[a]||a-b)[0]:null;
+  const start=r.length?Math.max(...r.map(i=>i.y)):(k.length?Math.min(...k.map(i=>i.y))-regel*1.5:Math.max(...t.map(i=>i.y)));
+  return {p,start,bodem:Math.min(...alle.map(i=>i.y-i.s*.3)),omsX}});
+ const tabel=(kolommen.omschrijving||kolommen.bedrag)&&alleRij.length?{kolommen,s,regel,f:sjVaakst(tekstRij.map(i=>i.f).filter(f=>!/vet/.test(f)).concat(['helvetica'])),
+  bedragOp:op.laatste>op.eerste?'laatste':'eerste',x0:Math.min(...[...kop,...alleRij].map(i=>i.x))-1,x1:Math.max(...[...kop,...alleRij].map(i=>i.x+i.w))+1,paginas}:null;
+ // Totalen: labels, plek van de bedragen, €-teken en het eindtotaal in zijn eigen stijl.
+ const labelsTl=tl.filter(i=>!sjGeld(i.t)&&!sjEuro(i.t)&&!/^[-=_\s]+$/.test(i.t)),geldTl=tl.filter(i=>sjGeld(i.t));
+ const woorden=labelsTl.filter(i=>i.t.trim().length<=60).sort((p,q)=>p.p-q.p||q.y-p.y);
+ const tekst=i=>i.t.trim().replace(/:$/,'');
+ const eindI=[...woorden].reverse().find(i=>/totaal|te betalen|total/i.test(i.t)&&!/sub|excl/i.test(i.t));
+ const subI=woorden.find(i=>/sub/i.test(i.t)&&!/incl/i.test(i.t))||woorden.find(i=>/excl/i.test(i.t));
+ const btwI=woorden.find(i=>/btw|vat/i.test(i.t)&&/\d+\s*%/.test(i.t));
+ const labels={sub:subI?tekst(subI):null,totaal:eindI?tekst(eindI):null,btw:btwI?tekst(btwI).replace(/\d+([.,]\d+)?(?=\s*%)/,'{p}'):null,btwKort:tl.some(i=>/btw|vat/i.test(i.t))&&!tl.some(i=>/over/i.test(i.t))};
+ const gewoon=labelsTl.filter(i=>i!==eindI),gewoonGeld=geldTl.filter(g=>!eindI||g.p!==eindI.p||Math.abs(g.y-eindI.y)>2);
+ const xsL={};gewoon.forEach(i=>{const x=Math.round(i.x);xsL[x]=(xsL[x]||0)+1});
+ const eu=tl.filter(i=>sjEuro(i.t));
+ const eindGeld=eindI?geldTl.find(g=>g.p===eindI.p&&Math.abs(g.y-eindI.y)<=2):null;
+ const totalen=tl.length?{x:Object.keys(xsL).length?+Object.keys(xsL).sort((a,b)=>xsL[b]-xsL[a]||a-b)[0]:Math.min(...tl.map(i=>i.x)),
+  r:sjMediaan((gewoonGeld.length?gewoonGeld:geldTl).map(i=>i.x+i.w))||Math.max(...tl.map(i=>i.x+i.w)),euro:eu.length>=2?sjMediaan(eu.map(i=>i.x)):null,
+  s:sjMediaan(gewoon.map(i=>i.s))||sjMediaan(tl.map(i=>i.s)),f:sjVaakst(gewoon.map(i=>i.f).filter(f=>!/vet/.test(f)).concat(['helvetica'])),
+  pitch:sjRegelafstand(gewoon.length?gewoon:tl,sjMediaan(tl.map(i=>i.s))||10),labels,
+  eind:eindI?{x:eindI.x,s:eindI.s,f:eindI.f,r:eindGeld?eindGeld.x+eindGeld.w:null,euroInline:!!(eindGeld&&/€/.test(eindGeld.t))}:null,
+  gat:(()=>{const p=pg.find(p=>alleRij.some(i=>i.p===p)&&tl.some(i=>i.p===p));if(p==null)return regel*2;const laag=Math.min(...alleRij.filter(i=>i.p===p).map(i=>i.y)),hoog=Math.max(...tl.filter(i=>i.p===p&&i.y<laag).map(i=>i.y));return Number.isFinite(hoog)?laag-hoog:regel*2})()}:null;
+ const wisL=[...Object.keys(SJ_VELDEN).map(k=>sjSamen(pak(ai.velden&&ai.velden[k]))).filter(Boolean),...Object.keys(SJ_VELDEN).flatMap(k=>pak(ai.velden&&ai.velden[k])).map(sjVak),...alleRij.map(sjVak),...tl.map(sjVak),...pak(ai.weg).map(sjVak)];
+ // Hele regel- en totalenvlak per pagina leeg maken (ook streepjes en groepskopjes ertussen).
+ paginas.forEach(z=>{const l=[...alleRij,...tl].filter(i=>i.p===z.p);if(l.length)wisL.push(sjSamen(l))});
+ return {versie:2,pagina:lees.pagina,velden,tabel,totalen,wis:wisL,gevonden:{velden:Object.keys(velden),kolommen:Object.keys(kolommen),rijen:rijen.length,paginas:lees.pagina.n,totalen:tl.length>0}}}
+// Schone achtergronden: elke pagina als afbeelding waarin alle wisselende tekst echt is weggehaald.
 async function sjAchtergrond(lees,wis){
- const sc=200/72,vp=lees.page.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
- const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
- await lees.page.render({canvasContext:g,viewport:vp,annotationMode:window.pdfjsLib.AnnotationMode.DISABLE}).promise;
- g.fillStyle='#fff';wis.forEach(v=>g.fillRect(v.x0*sc,(lees.pagina.h-v.y1)*sc,(v.x1-v.x0)*sc,(v.y1-v.y0)*sc));
- // JPEG houdt het bestand klein (de opslag staat maximaal 2 MB toe); bij een te groot bestand een lagere kwaliteit.
- let jpg=null;for(const q of [0.9,0.8,0.65]){jpg=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));if(!jpg)throw new Error('sj:canvas');if(jpg.size<1.7*1024*1024)break}
- if(jpg.size>=1.7*1024*1024)throw new Error('sj:groot');
- const {PDFDocument}=window.PDFLib,uit=await PDFDocument.create(),img=await uit.embedJpg(await jpg.arrayBuffer());
- uit.addPage([lees.pagina.w,lees.pagina.h]).drawImage(img,{x:0,y:0,width:lees.pagina.w,height:lees.pagina.h});uit.setProducer('OfferteSlim AI');return uit.save()}
+ const {PDFDocument}=window.PDFLib;
+ for(const [dpi,q] of [[200,0.85],[150,0.75],[110,0.7]]){
+  const sc=dpi/72,uit=await PDFDocument.create();let totaal=0;
+  for(let n=0;n<lees.pages.length;n++){const page=lees.pages[n],vp=page.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+   const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
+   await page.render({canvasContext:g,viewport:vp,annotationMode:window.pdfjsLib.AnnotationMode.DISABLE}).promise;
+   g.fillStyle='#fff';wis.filter(v=>v.p===n).forEach(v=>g.fillRect(v.x0*sc,(lees.pagina.h-v.y1)*sc,(v.x1-v.x0)*sc,(v.y1-v.y0)*sc));
+   const jpg=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));if(!jpg)throw new Error('sj:canvas');totaal+=jpg.size;cv.width=cv.height=0;
+   const img=await uit.embedJpg(await jpg.arrayBuffer());uit.addPage([lees.pagina.w,lees.pagina.h]).drawImage(img,{x:0,y:0,width:lees.pagina.w,height:lees.pagina.h})}
+  // De opslag staat maximaal 2 MB toe; is het te groot, dan met minder scherpte opnieuw.
+  if(totaal<1.7*1024*1024){uit.setProducer('OfferteSlim AI');return uit.save()}}
+ throw new Error('sj:groot')}
 async function sjKies(input){
  const f=input.files[0];input.value='';if(!f)return;
  if(!/pdf$/i.test(f.type+' '+f.name))return toast('Kies een PDF van een eigen offerte.','fout');
@@ -1391,13 +1433,13 @@ async function sjKies(input){
  try{
   const bytes=new Uint8Array(await f.arrayBuffer()),lees=await leesPdfTekst(bytes);
   if(lees.items.length<5){S.sj={fout:'In deze PDF staat (bijna) geen tekst die de app kan lezen. Is het een scan of foto? Exporteer je offerte dan als PDF uit je tekstprogramma.'};return render()}
-  const r=await aiRoep({actie:'sjabloon',pagina:lees.pagina,items:lees.items.map(({i,t,x,y,s})=>({i,t,x,y,s})),bestand:{type:'application/pdf',data:await naarBase64(f)}});
+  const r=await aiRoep({actie:'sjabloon',pagina:lees.pagina,items:lees.items.map(({i,p,t,x,y,s})=>({i,p,t,x,y,s})),bestand:{type:'application/pdf',data:await naarBase64(f)}});
   if(!r.ok){S.sj={fout:aiMelding(r)};return render()}standZet(r.data.stand);
   const sj=maakSjabloon(lees,r.data);
-  if(!sj.tabel||!sj.totalen){S.sj={fout:'De AI kon in deze PDF geen tabel met regels en totalen vinden. Kies een offerte waarin regels met bedragen en een totaal staan.'};return render()}
-  if(!(sj.tabel.eerste-(sj.totalen.y<sj.tabel.eerste?sj.totalen.y+sj.totalen.s*1.2:40)>=2*sj.tabel.pitch)){S.sj={fout:'In deze offerte is te weinig ruimte tussen de regels en de totalen om nieuwe regels te zetten. Kies een offerte met meer ruimte voor regels.'};return render()}
+  if(!sj.tabel||!sj.totalen){S.sj={fout:'De AI kon in deze PDF geen regels met bedragen en een totaal vinden. Kies een offerte waarin regels met bedragen en een totaal staan.'};return render()}
+  if(!sj.tabel.paginas.some(z=>z.start-z.bodem>=2*sj.tabel.regel)){S.sj={fout:'In deze offerte is te weinig ruimte voor regels. Kies een offerte met meer ruimte voor regels.'};return render()}
   S.sj={sjabloon:sj,achtergrond:await sjAchtergrond(lees,sj.wis),toelichting:r.data.toelichting||''};try{lees.doc.destroy()}catch(e){}
- }catch(e){console.warn(e);const m=String(e&&e.message||'');S.sj={fout:m==='sj:gedraaid'?'Deze PDF heeft een gedraaide pagina of gedraaide tekst. Dan kunnen we niet garanderen dat de oude gegevens precies worden weggehaald. Kies een staande PDF zonder gedraaide tekst.':m==='sj:teveel'?'Deze PDF bevat te veel losse tekststukjes om betrouwbaar na te maken. Exporteer je offerte opnieuw als PDF (bijvoorbeeld uit Word) en probeer het nog eens.':m==='sj:groot'?'De achtergrond van deze offerte wordt te groot om op te slaan (veel foto of kleur). Kies een eenvoudiger offerte.':/password|encrypt/i.test(m+(e&&e.name||''))?'Deze PDF is beveiligd met een wachtwoord. Kies een PDF zonder wachtwoord.':'Deze PDF kon niet worden gelezen. Probeer een andere PDF.'}}
+ }catch(e){console.warn(e);const m=String(e&&e.message||'');S.sj={fout:m==='sj:gedraaid'?'Deze PDF heeft een gedraaide pagina of gedraaide tekst. Dan kunnen we niet garanderen dat de oude gegevens precies worden weggehaald. Kies een staande PDF zonder gedraaide tekst.':m==='sj:paginas'?'Deze offerte heeft meer dan '+SJ_MAX_PAGINAS+' pagina\'s. Kies een offerte van maximaal '+SJ_MAX_PAGINAS+' pagina\'s.':m==='sj:maat'?'De pagina\'s van deze PDF zijn niet allemaal even groot. Kies een PDF waarin alle pagina\'s dezelfde maat hebben (bijvoorbeeld allemaal A4 staand).':m==='sj:teveel'?'Deze PDF bevat te veel losse tekststukjes om betrouwbaar na te maken. Exporteer je offerte opnieuw als PDF (bijvoorbeeld uit Word) en probeer het nog eens.':m==='sj:groot'?'De achtergrond van deze offerte wordt te groot om op te slaan (veel foto of kleur). Kies een eenvoudiger offerte.':/password|encrypt/i.test(m+(e&&e.name||''))?'Deze PDF is beveiligd met een wachtwoord. Kies een PDF zonder wachtwoord.':'Deze PDF kon niet worden gelezen. Probeer een andere PDF.'}}
  render()}
 const SJ_VOORBEELD=()=>berekenOfferte({regels:[{type:'arbeid',omschrijving:'Voorbeeldregel arbeid (demo)',aantal:'8',prijsCenten:4500,btwCode:'hoog'},{type:'materiaal',omschrijving:'Voorbeeldregel materiaal (demo)',aantal:'3',prijsCenten:2995,btwCode:'hoog'}]});
 async function sjVoorbeeld(sj,achtergrond){
@@ -1430,7 +1472,7 @@ function sjabloonKaart(){
  if(v&&v.bezig)inhoud='<p class="klein-tekst" role="status">De AI bekijkt je offerte… dit duurt meestal 20 tot 60 seconden.</p>';
  else if(v&&v.fout)inhoud=`<div class="hint" role="alert">${esc(v.fout)}</div>`;
  else if(v&&v.sjabloon){const g=v.sjabloon.gevonden;
-  inhoud=`<div class="hint ok" role="status"><b>De AI heeft je offerte bekeken.</b> Gevonden: ${esc(g.velden.map(k=>SJ_VELDEN[k]).join(', ')||'geen losse gegevens')}; tabel met kolommen ${esc(g.kolommen.map(k=>SJ_KOLOMMEN[k]).join(', '))} (${g.rijen} oude ${g.rijen===1?'regel':'regels'}); totalen. Download het voorbeeld en controleer of alles op de goede plek staat.</div>
+  inhoud=`<div class="hint ok" role="status"><b>De AI heeft je offerte bekeken.</b> Gevonden: ${esc(g.velden.map(k=>SJ_VELDEN[k]).join(', ')||'geen losse gegevens')}; tabel met kolommen ${esc(g.kolommen.map(k=>SJ_KOLOMMEN[k]).join(', '))} (${g.rijen} oude ${g.rijen===1?'regel':'regels'}, ${g.paginas} ${g.paginas===1?'pagina':'pagina\'s'}); totalen. Download het voorbeeld en controleer of alles op de goede plek staat.</div>
   ${v.toelichting?`<p class="klein-tekst">${esc(v.toelichting)}</p>`:''}
   <div class="acties"><button data-act="sj-voorbeeld-nieuw">Voorbeeld-PDF downloaden</button><button class="p" data-act="sj-opslaan">Deze opmaak gebruiken</button><button data-act="sj-weg">Weggooien</button></div>`}
  const bewaard=c.offerte_sjabloon&&c.offerte_sjabloon_path;
@@ -1438,11 +1480,11 @@ function sjabloonKaart(){
   ${bewaard?'<p><b>✓ Je eigen offerte-opmaak is opgeslagen.</b> Kies bij "Standaard ontwerp" of in een offerte voor <b>Mijn eigen offerte</b>.</p>':''}${inhoud}
   <div class="acties"><label class="knop${bewaard||v?'':' p'}">${bewaard?'Andere offerte kiezen':'Mijn offerte (PDF) kiezen'}<input type="file" id="sjbestand" accept="application/pdf,.pdf" hidden></label>
   ${bewaard?'<button data-act="sj-voorbeeld">Voorbeeld-PDF</button><button class="danger" data-act="sj-verwijder">Eigen offerte-opmaak verwijderen</button>':''}</div>
-  <p class="klein-tekst">Goed om te weten: het lettertype is hetzelfde soort (schreefloos, met schreef of typemachine) maar niet altijd precies hetzelfde, omdat lettertypen in een PDF vaak maar half zijn meegeleverd. Alleen pagina 1 wordt nagemaakt; lange offertes lopen door op een volgende pagina in dezelfde opmaak.</p></div>`}
-// De offerte zelf: achtergrond + nieuwe gegevens op dezelfde plekken. Bedragen uit de rekenmotor (c.res).
+  <p class="klein-tekst">Goed om te weten: het lettertype is hetzelfde soort (schreefloos, met schreef of typemachine) maar niet altijd precies hetzelfde, omdat lettertypen in een PDF vaak maar half zijn meegeleverd. Offertes tot ${SJ_MAX_PAGINAS} pagina's: de regels lopen door zoals in je eigen offerte, en pagina's met bijvoorbeeld je voorwaarden komen er ongewijzigd achter. Groepen met eigen subtotalen worden één lijst met één totaal.</p></div>`}
+// De offerte zelf: achtergronden + nieuwe gegevens op dezelfde plekken. Bedragen uit de rekenmotor (c.res).
 async function maakSjabloonPdf(c){
  const {PDFDocument,StandardFonts,rgb}=window.PDFLib,sj=c.sjabloon,x=c.res,W=sj.pagina.w,H=sj.pagina.h;
- const uit=await PDFDocument.create(),bron=await PDFDocument.load(c.sjabloonPdf),[ach]=await uit.embedPages([bron.getPages()[0]]);
+ const uit=await PDFDocument.create(),bron=await PDFDocument.load(c.sjabloonPdf),ach=await uit.embedPages(bron.getPages());
  const FN={helvetica:StandardFonts.Helvetica,'helvetica-vet':StandardFonts.HelveticaBold,times:StandardFonts.TimesRoman,'times-vet':StandardFonts.TimesRomanBold,courier:StandardFonts.Courier,'courier-vet':StandardFonts.CourierBold};
  const fc={},font=async n=>fc[n]||(fc[n]=await uit.embedFont(FN[n]||StandardFonts.Helvetica)),vet=n=>String(n||'helvetica').replace('-vet','')+'-vet';
  const veilig=(fo,t)=>{t=String(t??'').replace(/\s+/g,' ');try{fo.encodeText(t);return t}catch(e){return [...t].map(ch=>{try{fo.encodeText(ch);return ch}catch(x){return '?'}}).join('')}};
@@ -1450,33 +1492,55 @@ async function maakSjabloonPdf(c){
  const datumTekst=(g,d)=>{if(!d)return '';if(!g||!g.datum)return nl(d);const [j,m,dd]=String(d).split('-');return [dd,m,g.datum.jaar===2?j.slice(2):j].join(g.datum.teken)};
  const zet=async(pg,t,X,Y,s,f,uitl)=>{const fo=await font(f),q=veilig(fo,t);const w=fo.widthOfTextAtSize(q,s);pg.drawText(q,{x:uitl==='rechts'?X-w:X,y:Y,size:s,font:fo,color:inkt})};
  const breek=async(t,s,f,max)=>{const fo=await font(f),uitR=[];let r='';for(const w of veilig(fo,t).split(' ')){const p=r?r+' '+w:w;if(fo.widthOfTextAtSize(p,s)>max&&r){uitR.push(r);r=w}else r=p}if(r)uitR.push(r);return uitR};
- const pagina=()=>{const pg=uit.addPage([W,H]);pg.drawPage(ach,{x:0,y:0,width:W,height:H});return pg};
- const velden=async pg=>{const V=sj.velden;
-  const een=async(k,t)=>{const g=V[k];if(!g||!t)return;await zet(pg,(g.label||'')+t,g.x,g.y,g.s,g.f)};
+ // Een bedrag zoals in het origineel: met een los €-teken op een vaste plek, of in één stuk.
+ const bedrag=async(pg,cent,g,Y,s,f,teken)=>{const t=formatEuro(cent);if(g.euro!=null){await zet(pg,(teken||'')+t.replace(/^-?\s*€\s*/u,''),g.x,Y,s,f,'rechts');await zet(pg,'€',g.euro,Y,s,f)}else await zet(pg,(teken||'')+t,g.x,Y,s,f,g.uit||'rechts')};
+ const V=sj.velden,velden=async(pg,bronP)=>{
+  const een=async(k,t)=>{const g=V[k];if(!g||!t||g.p!==bronP)return;await zet(pg,(g.label||'')+t,g.x,g.y,g.s,g.f)};
   await een('offertenummer',c.nummer);await een('datum',datumTekst(V.datum,c.datum));await een('geldig_tot',datumTekst(V.geldig_tot,c.geldig));await een('project',c.project||'');
-  if(V.klant){const g=V.klant,k=c.klant||{},l=[k.company,k.name,k.address,k.email].filter(Boolean).slice(0,Math.max(g.regels,2));const p=g.pitch||g.s*1.25;for(let i=0;i<l.length;i++)await zet(pg,l[i],g.x,g.y-i*p,g.s,g.f)}
-  if(V.omschrijving&&c.omschr){const g=V.omschrijving,l=(await breek(c.omschr,g.s,g.f,Math.max(g.r-g.x,120))).slice(0,Math.max(g.regels+2,3)),p=g.pitch||g.s*1.3;for(let i=0;i<l.length;i++)await zet(pg,l[i],g.x,g.y-i*p,g.s,g.f)}};
- const T=sj.tabel,K=T.kolommen,tot=sj.totalen;
- const ondergrens=tot&&tot.y<T.eerste?tot.y+tot.s*1.2+T.pitch*.3:40;
- const omsBreed=(()=>{const xs=Object.entries(K).filter(([k])=>k!=='omschrijving').map(([,v])=>v.uit==='links'?v.x:v.x-45);const o=K.omschrijving?K.omschrijving.x:T.x0;const n=xs.filter(v=>v>o+20);return (n.length?Math.min(...n):T.x1)-o-6})();
- const regels=x.regels.map(l=>({oms:l.omschrijving,aantal:fmtA(l.aantalHonderdsten),prijs:formatEuro(l.prijsCenten),btw:BTW_TARIEVEN[l.btwCode].label.replace('Btw ',''),bedrag:formatEuro(l.totaalExclCenten)}));
- let pg=pagina();await velden(pg);let y=T.eerste;
- for(const r of regels){
-  const oms=(await breek(r.oms,T.s,T.f,Math.max(omsBreed,60))).slice(0,Math.max(1,Math.floor((T.eerste-ondergrens)/(T.s*1.2))-1)),hoog=Math.max(1,oms.length)*T.s*1.2;
-  if(y-hoog+T.s*1.2<ondergrens&&y!==T.eerste){pg=pagina();await velden(pg);y=T.eerste}
-  const ox=K.omschrijving?K.omschrijving.x:T.x0+1;for(let i=0;i<oms.length;i++)await zet(pg,oms[i],ox,y-i*T.s*1.2,T.s,T.f);
-  for(const k of ['aantal','prijs','btw','bedrag'])if(K[k])await zet(pg,r[k],K[k].x,y,T.s,T.f,K[k].uit);
-  y-=Math.max(T.pitch,hoog+T.s*.4)}
- const lb=tot.labels||{},regelsTot=[[lb.sub||'Subtotaal excl. btw',formatEuro(x.subtotaalCenten)]];
- if(x.kortingCenten){regelsTot.push(['Korting','- '+formatEuro(x.kortingCenten)],['Totaal excl. btw',formatEuro(x.totaalExclCenten)])}
- x.btwSpecificatie.forEach(bt=>regelsTot.push([lb.btwKort?bt.label:bt.label+' over '+formatEuro(bt.grondslagCenten),formatEuro(bt.btwCenten)]));
- regelsTot.push([lb.totaal||'Totaal incl. btw',formatEuro(x.totaalInclCenten),1]);
- if(x.bevatVerlegdeBtw)regelsTot.push(['Btw verlegd naar de opdrachtgever.','']);if(x.bevatRegelsZonderBtw)regelsTot.push(['Over regels met "Geen btw" is geen btw berekend.','']);
- let ty=tot.y>y||tot.y>=T.eerste?tot.y:Math.min(tot.y,y-tot.s);
- // Passen de totalen niet meer boven de onderrand? Dan op een nieuwe pagina, op de plek van de tabel.
- if(ty-(regelsTot.length-1)*tot.pitch<24){pg=pagina();await velden(pg);ty=T.eerste}
- for(const [a,b,v] of regelsTot){await zet(pg,a,tot.x,ty,tot.s,v?vet(tot.f):tot.f);if(b)await zet(pg,b,tot.r,ty,tot.s,v?vet(tot.f):tot.f,'rechts');ty-=tot.pitch}
- const n=uit.getPageCount();if(n>1){const fo=await font('helvetica');uit.getPages().forEach((p,i)=>p.drawText(veilig(fo,'Offerte '+c.nummer+' | Pagina '+(i+1)+' van '+n),{x:W-36-fo.widthOfTextAtSize('Offerte '+c.nummer+' | Pagina '+(i+1)+' van '+n,7),y:14,size:7,font:fo,color:rgb(.45,.47,.53)}))}
+  if(V.klant&&V.klant.p===bronP){const g=V.klant,k=c.klant||{};let l=[k.company,k.name].filter(Boolean);const adres=String(k.address||'');
+   // Adres over twee regels (straat / postcode en plaats) als het origineel daar ruimte voor had.
+   if(adres){const d=adres.split(/,\s*/);if(g.regels>=l.length+2&&d.length>=2)l.push(d[0],d.slice(1).join(', '));else l.push(adres)}
+   if(k.email&&g.regels>l.length)l.push(k.email);l=l.slice(0,Math.max(g.regels,2));
+   const p=g.pitch||g.s*1.25;for(let i=0;i<l.length;i++)await zet(pg,l[i],g.x,g.y-i*p,g.s,g.f)}
+  if(V.omschrijving&&c.omschr&&V.omschrijving.p===bronP){const g=V.omschrijving,l=(await breek(c.omschr,g.s,g.f,Math.max(g.r-g.x,120))).slice(0,Math.max(g.regels+2,3)),p=g.pitch||g.s*1.3;for(let i=0;i<l.length;i++)await zet(pg,l[i],g.x,g.y-i*p,g.s,g.f)}};
+ const pagina=async bronP=>{const pg=uit.addPage([W,H]);pg.drawPage(ach[bronP],{x:0,y:0,width:W,height:H});await velden(pg,bronP);return pg};
+ const T=sj.tabel,K=T.kolommen,tot=sj.totalen,Z=T.paginas,eersteP=Z[0].p,laatsteP=Z[Z.length-1].p;
+ // 1. Pagina's vóór de regels (bijv. een begeleidende brief).
+ for(let p=0;p<eersteP;p++)await pagina(p);
+ // 2. De regels, doorlopend over de regelpagina's van het origineel (en zo nodig nog een extra pagina in dezelfde opmaak).
+ let zi=0,z=Z[0],pg=await pagina(z.p),y=z.start,eersteOpPagina=true;
+ const volgende=async()=>{zi=Math.min(zi+1,Z.length-1);z=Z[zi];pg=await pagina(z.p);y=z.start;eersteOpPagina=true};
+ const kolX=k=>k==='omschrijving'?(z.omsX??(K.omschrijving?K.omschrijving.x:T.x0+1)):K[k].x;
+ const geldKolommen=['aantal','prijs','btw','bedrag'].filter(k=>K[k]);
+ const omsBreed=()=>{const o=kolX('omschrijving'),xs=geldKolommen.map(k=>K[k].euro!=null?K[k].euro:K[k].uit==='links'?K[k].x:K[k].x-50).filter(v=>v>o+20);return (xs.length?Math.min(...xs):T.x1)-o-8};
+ for(const l of x.regels){
+  let oms=await breek(l.omschrijving,T.s,T.f,Math.max(omsBreed(),60));const ruimte=Math.max(1,Math.floor((z.start-z.bodem)/T.regel));oms=oms.slice(0,ruimte);
+  if(y-(oms.length-1)*T.regel<z.bodem+T.s*.3&&!eersteOpPagina){await volgende();oms=(await breek(l.omschrijving,T.s,T.f,Math.max(omsBreed(),60))).slice(0,Math.max(1,Math.floor((z.start-z.bodem)/T.regel)))}
+  for(let i=0;i<oms.length;i++)await zet(pg,oms[i],kolX('omschrijving'),y-i*T.regel,T.s,T.f);
+  const gy=T.bedragOp==='laatste'?y-(oms.length-1)*T.regel:y;
+  if(K.aantal)await zet(pg,fmtA(l.aantalHonderdsten),K.aantal.x,gy,T.s,T.f,K.aantal.uit);
+  if(K.prijs)await bedrag(pg,l.prijsCenten,K.prijs,gy,T.s,T.f);
+  if(K.btw)await zet(pg,BTW_TARIEVEN[l.btwCode].label.replace(/^Btw\s*/i,''),K.btw.x,gy,T.s,T.f,K.btw.uit);
+  if(K.bedrag)await bedrag(pg,l.totaalExclCenten,K.bedrag,gy,T.s,T.f);
+  y-=oms.length*T.regel;eersteOpPagina=false}
+ // 3. Totalen direct onder de regels, met de eigen woorden van de ondernemer.
+ const lb=tot.labels||{},btwLabel=bt=>{const pct=(/(\d+([.,]\d+)?)\s*%/.exec(bt.label)||[])[1];return lb.btw&&pct?lb.btw.replace('{p}',pct):lb.btwKort?bt.label:bt.label+' over '+formatEuro(bt.grondslagCenten)};
+ const regelsTot=[[lb.sub||'Subtotaal excl. btw',x.subtotaalCenten]];
+ if(x.kortingCenten)regelsTot.push(['Korting',x.kortingCenten,0,'- '],['Totaal excl. btw',x.totaalExclCenten]);
+ x.btwSpecificatie.forEach(bt=>regelsTot.push([btwLabel(bt),bt.btwCenten]));
+ regelsTot.push([lb.totaal||'Totaal incl. btw',x.totaalInclCenten,1]);
+ if(x.bevatVerlegdeBtw)regelsTot.push(['Btw verlegd naar de opdrachtgever.',null]);if(x.bevatRegelsZonderBtw)regelsTot.push(['Over regels met "Geen btw" is geen btw berekend.',null]);
+ const hoogte=(regelsTot.length-1)*tot.pitch+(tot.eind?tot.eind.s*1.5:0);
+ let ty=y+T.regel-Math.max(tot.gat,T.regel);
+ if(ty-hoogte<z.bodem-2&&!(zi===Z.length-1&&ty-hoogte>36)){await volgende();ty=z.start}
+ const gT={x:tot.r,euro:tot.euro,uit:'rechts'};
+ for(const [a,cent,isEind,teken] of regelsTot){
+  if(isEind&&tot.eind){ty-=tot.eind.s*.5;const e=tot.eind;await zet(pg,a,e.x,ty,e.s,e.f);
+   if(e.r!=null){if(e.euroInline||tot.euro==null)await zet(pg,formatEuro(cent),e.r,ty,e.s,e.f,'rechts');else await bedrag(pg,cent,{x:e.r,euro:tot.euro},ty,e.s,e.f)}
+   else await bedrag(pg,cent,gT,ty,e.s,e.f);ty-=tot.pitch;continue}
+  await zet(pg,a,tot.x,ty,tot.s,isEind?vet(tot.f):tot.f);if(cent!=null)await bedrag(pg,cent,gT,ty,tot.s,isEind?vet(tot.f):tot.f,teken);ty-=tot.pitch}
+ // 4. Pagina's na de regels (bijv. voorwaarden), ongewijzigd in dezelfde volgorde.
+ for(let p=laatsteP+1;p<ach.length;p++)await pagina(p);
  uit.setTitle('Offerte '+c.nummer);uit.setProducer('OfferteSlim AI');
  const bytes=await uit.save(),naam=c.bestandsnaam||'offerte-'+String(c.nummer).replace(/[^\w-]/g,'_')+'.pdf';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=naam;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
@@ -1484,7 +1548,7 @@ async function pdfExtra(ontwerp){
  const logo=planMag('custom_logo')?await laadLogo():null;
  if(!planMag('multiple_designs'))ontwerp='klassiek';
  if(ontwerp==='eigen'){if(S.company&&S.company.huisstijl)return {logo,ontwerp,huisstijl:S.company.huisstijl};toast('Je eigen huisstijl is niet gevonden. De PDF is gemaakt in het ontwerp Klassiek.','fout');return {logo,ontwerp:'klassiek'}}
- if(ontwerp==='sjabloon'){const oj=S.company&&S.company.offerte_sjabloon,sp=oj&&oj.tabel&&oj.totalen&&oj.pagina?await laadSjabloonPdf():null;if(sp)return {logo,ontwerp,sjabloon:S.company.offerte_sjabloon,sjabloonPdf:sp};toast('Je eigen offerte-opmaak kon niet worden geladen. De PDF is gemaakt in het ontwerp Klassiek.','fout');return {logo,ontwerp:'klassiek'}}
+ if(ontwerp==='sjabloon'){const oj=S.company&&S.company.offerte_sjabloon,sp=oj&&oj.versie===2&&oj.tabel&&oj.totalen&&oj.pagina?await laadSjabloonPdf():null;if(sp)return {logo,ontwerp,sjabloon:S.company.offerte_sjabloon,sjabloonPdf:sp};toast('Je eigen offerte-opmaak kon niet worden geladen. De PDF is gemaakt in het ontwerp Klassiek.','fout');return {logo,ontwerp:'klassiek'}}
  if(ontwerp!=='briefpapier')return {logo,ontwerp};
  const bp=await laadBriefpapier();
  if(!bp){toast('Je eigen briefpapier kon niet worden geladen. De PDF is gemaakt in het ontwerp Klassiek.','fout');return {logo,ontwerp:'klassiek'}}
